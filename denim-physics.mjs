@@ -20,10 +20,16 @@ export function denimProperties(preset, overrides={}) {
 }
 
 const span=(p,a,b)=>Math.hypot(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2]);
-export function makePanel(rest, rows, cols, closed=true, pinnedRows=1){
+export function makePanel(rest, rows, cols, closed=true, pinnedRows=1, cuffWeights){
   const n=rows*cols, position=rest.slice(),previous=rest.slice(),velocity=new Float64Array(3*n);
   const areas=new Float64Array(n),inverseMass=new Float64Array(n), edges=[];
-  const add=(a,b,type)=>edges.push({a,b,type,length:span(rest,3*a,3*b),lambda:0});
+  const previousTarget=cuffWeights && rest.slice();
+  const add=(a,b,type)=>{
+    const cuff=Math.max(cuffWeights?.[a]||0,cuffWeights?.[b]||0);
+    // The folded, stitched edge resists buckling and twisting across yarns.
+    const compliance=1-cuff*(type==='bend'?.84:type==='shear'?.55:0);
+    edges.push({a,b,type,length:span(rest,3*a,3*b),compliance,lambda:0});
+  };
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
     const i=r*cols+c, next=r*cols+(c+1)%cols;
     if(closed||c+1<cols)add(i,next,'weft');
@@ -41,7 +47,10 @@ export function makePanel(rest, rows, cols, closed=true, pinnedRows=1){
   }
   let ready=false;
   function step(dt,target,fabric,env,contact){
-    if(!ready){position.set(target);previous.set(target);velocity.fill(0);ready=true;}
+    if(!ready){
+      position.set(target);previous.set(target);velocity.fill(0);
+      previousTarget?.set(target);ready=true;
+    }
     if(!(dt>0))return;
     const drag=Math.exp(-fabric.damping*dt),angle=env.direction*Math.PI/180;
     const wind=env.wind*(1+(env.turbulence||0)*Math.sin((env.clock||0)*3.7));
@@ -49,7 +58,8 @@ export function makePanel(rest, rows, cols, closed=true, pinnedRows=1){
     previous.set(position);
     for(let i=0;i<n;i++){
       const q=i*3, pinned=i<cols*pinnedRows;
-      inverseMass[i]=pinned?0:1000/(fabric.gsm*Math.max(areas[i],1e-6));
+      const cuff=cuffWeights?.[i]||0;
+      inverseMass[i]=pinned?0:1000/(fabric.gsm*(1+.8*cuff)*Math.max(areas[i],1e-6));
       if(pinned){for(let k=0;k<3;k++)position[q+k]=target[q+k];continue;}
       const c=i%cols;
       const left=3*(i-c+(closed?(c+cols-1)%cols:Math.max(0,c-1)));
@@ -61,18 +71,22 @@ export function makePanel(rest, rows, cols, closed=true, pinnedRows=1){
       const length=Math.hypot(nx,ny,nz)||1;nx/=length;ny/=length;nz/=length;
       const airflow=(wx-velocity[q])*nx-velocity[q+1]*ny+(wz-velocity[q+2])*nz;
       const pressure=Math.max(-200,Math.min(200,0.6*airflow*Math.abs(airflow)*(1-fabric.permeability)*areas[i]*inverseMass[i]));
+      // Dampen flutter relative to the moving leg so the cuff can still swing with a step.
+      const slipDrag=Math.exp(-12*cuff*dt);
       for(let k=0;k<3;k++){
         const acceleration=pressure*(k===0?nx:k===1?ny:nz)-(k===1?env.gravity:0);
-        position[q+k]+=velocity[q+k]*drag*dt+acceleration*dt*dt;
+        const follow=cuff?(target[q+k]-previousTarget[q+k])*(1-slipDrag):0;
+        position[q+k]+=velocity[q+k]*drag*slipDrag*dt+follow+acceleration*dt*dt;
       }
     }
+    previousTarget?.set(target);
     for(const edge of edges)edge.lambda=0;
     for(let iter=0;iter<5;iter++){
       for(const e of edges){
         const a=e.a*3,b=e.b*3,wa=inverseMass[e.a],wb=inverseMass[e.b];
         if(!(wa+wb))continue;
         const x=position[a]-position[b],y=position[a+1]-position[b+1],z=position[a+2]-position[b+2];
-        const len=Math.sqrt(x*x+y*y+z*z)||1e-9,alpha=fabric[e.type]/(dt*dt);
+        const len=Math.sqrt(x*x+y*y+z*z)||1e-9,alpha=fabric[e.type]*e.compliance/(dt*dt);
         const dl=(e.length-len-alpha*e.lambda)/(wa+wb+alpha);
         e.lambda+=dl;
         const u=wa*dl/len,v=wb*dl/len;

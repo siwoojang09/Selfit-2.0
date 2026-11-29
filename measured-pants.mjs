@@ -16,7 +16,7 @@ import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29walk';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-27q';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-29walk';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-29cuff';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -63,6 +63,7 @@ const limbAngle=(upper,lower)=>{
 export function makeMeasuredPants(T,group,body,mat,opts){
   const shoes=shoeContacts(T,body,group);
   const photo=Boolean(opts.photoDenim);
+  const fabricName=opts.pants.material||'denim', usePanel=fabricName==='denim';
   const fit=pantsFit(opts.pants.measurements,opts.model,opts.person);
   const w=fit.w, S=w.base, sy=w.sy;
   const {waistY,cutLength,forkDrop,hipDrop}=fit;
@@ -72,6 +73,9 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   const legX=.091, legZ=-.008;      // hip joint in the rest rig
   const web=photo?.0012:.0024;                  // half the fold left between the two legs
   const legLength=cutLength-forkDrop;
+  const cuffWeight=d=>smooth(cutLength-.14,cutLength,d);
+  // The photo provides the stitches. A small raised fold gives them a profile.
+  const cuffLift=d=>.0018*smooth(cutLength-.025,cutLength-.010,d);
 
   // ---- tape ---------------------------------------------------------------
   // A waistband stands off the skin by its own bulk even where the tape equals
@@ -344,7 +348,10 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     }
 
     // ---- shell: waistband top to hem, one closed section per row
-    const shell=emit(rows,columns,(v,u)=>[v*cutLength,tau*u,0],1,true);
+    const shell=emit(rows,columns,(v,u)=>{
+      const d=v*cutLength;
+      return [d,tau*u,photo&&usePanel?cuffLift(d):0];
+    },1,true);
     shell.layer='shell';
     parts.push(shell);
 
@@ -508,7 +515,9 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       parts.length=0;
       parts.push(shell);
       parts.push(Object.assign(emit(4,columns,(v,u)=>[.006+v*.022,tau*u,-.0026-.0022*v],-1,true),{layer:'lining'}));
-      parts.push(Object.assign(emit(3,columns,(v,u)=>[cutLength-.005-v*.013,tau*u,-.0022-.0018*v],-1,true),{layer:'lining'}));
+      parts.push(Object.assign(emit(3,columns,(v,u)=>usePanel
+        ?[cutLength-v*.018,tau*u,mix(cuffLift(cutLength),-.004,smooth(0,.5,v))]
+        :[cutLength-.005-v*.013,tau*u,-.0022-.0018*v],-1,true),{layer:'lining'}));
     }
 
     // ---- meshes
@@ -535,7 +544,6 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   // ---- assemble -----------------------------------------------------------
   const restAnchors=body.legs.map(leg=>({a:leg.a.clone(),b:leg.b.clone()}));
   const levels=96;
-  const fabricName=opts.pants.material||'denim';
   const kneeAt=(waistY-(hipJoint-kneeFromHip))*sy;
   const hipAt=(waistY-hipJoint)*sy+.045;
 
@@ -608,9 +616,12 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     const cageRows=compact?9:11,cageCols=compact?10:12,start=forkDrop/cutLength;
     const cageRest=new Float64Array(cageRows*cageCols*3);
     const cageFrame=new Uint8Array(cageRows*cageCols);
+    const cageCuff=usePanel?new Float32Array(cageFrame.length):undefined;
     for(let row=0;row<cageRows;row++)for(let col=0;col<cageCols;col++){
       const v=row*cageCols+col;
-      const point=section(mix(forkDrop,cutLength,row/(cageRows-1)),tau*col/cageCols);
+      const d=mix(forkDrop,cutLength,row/(cageRows-1));
+      const point=section(d,tau*col/cageCols);
+      if(cageCuff)cageCuff[v]=cuffWeight(d);
       cageRest.set([side*point.x,point.y,point.z],3*v);
       cageFrame[v]=clamp(Math.round((point.y-low)/(high-low)*levels),0,levels);
     }
@@ -618,16 +629,19 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       if(piece.rigid)continue;
       const uv=piece.mesh.geometry.attributes.uv.array,n=piece.row.length;
       piece.bindIndex=new Uint16Array(n);piece.bindX=new Float32Array(n);piece.bindY=new Float32Array(n);
+      piece.foldResponse=usePanel?new Float32Array(n):null;
       for(let k=0;k<n;k++){
         const u=((uv[2*k]%1+1)%1)*cageCols;
-        const v=clamp((1-uv[2*k+1]-start)/(1-start),0,1)*(cageRows-1);
+        const drop=1-uv[2*k+1];
+        const v=clamp((drop-start)/(1-start),0,1)*(cageRows-1);
         const row=Math.min(Math.floor(v),cageRows-2);
         piece.bindIndex[k]=row*cageCols+Math.floor(u);
         piece.bindX[k]=u%1;piece.bindY[k]=v-row;
+        if(usePanel)piece.foldResponse[k]=1-.68*cuffWeight(drop*cutLength);
       }
     }
     const cage={rest:cageRest,frames:cageFrame,goal:cageRest.slice(),offset:new Float64Array(cageRest.length),
-      model:makePanel(cageRest,cageRows,cageCols),cols:cageCols,contact:legContact(body.legs,i,shoes)};
+      model:makePanel(cageRest,cageRows,cageCols,true,1,cageCuff),cols:cageCols,contact:legContact(body.legs,i,shoes)};
     const probeIndex=[];
     for(let v=0;v<shell.row.length;v++)if(shell.row[v]<=6&&v%6===0)probeIndex.push(v);
     return {side,i,pieces,frames,solver,target,cage,ripple:new Float32Array(frames.length),shell,probeIndex};
@@ -638,7 +652,6 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   let lastProfile,profile;
   function pose(phase,opt,dt,display=true){
     for(const shoe of shoes)shoe.update();
-    const usePanel=fabricName==='denim';
     if(usePanel && (!profile||lastProfile!==opt.denimPreset)){
       lastProfile=opt.denimPreset;
       profile=denimProperties(lastProfile,opts.pants.fabricProperties);
@@ -710,7 +723,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       const foldW2=.38+.14*knee+.10*trail,foldW1=1-foldW2;
       for(const piece of pieces){
         const {mesh,rest,row,ratio,theta,nx,nz,zoneKnee,zoneThigh,baseKnee,baseThigh,
-          drapeEnv,drapeS1,drapeC1,drapeS2,drapeC2}=piece;
+          drapeEnv,drapeS1,drapeC1,drapeS2,drapeC2,foldResponse}=piece;
         const attr=mesh.geometry.attributes.position,arr=attr.array;
         if(piece.rigid){
           const q=piece.rest;
@@ -748,6 +761,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
             de+=drapeAmp*env*(foldW1*(s1+.45*(2*s1*c1)+.16*s1*(3-4*s1*s1))
               +foldW2*(s2+.26*(2*s2*c2)+.10*s2*(3-4*s2*s2)));
           }
+          if(foldResponse)de*=foldResponse[k];
           const x=rest[q2]+nx[k]*de,z=rest[q2+2]+nz[k]*de;
           arr[q2]=cs*x-sn*z+mix(fa.x,fb.x,t)+solver.at(r,t,0);
           arr[q2+1]=rest[q2+1]+mix(fa.y,fb.y,t)+solver.at(r,t,1);
