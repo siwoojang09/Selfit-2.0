@@ -12,7 +12,7 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29faces';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-27q';
 
@@ -761,10 +761,8 @@ export function makeMeasuredPants(T,group,body,mat,opts){
                 mix(offset[3*(a+cols)+axis],offset[3*(b+cols)+axis],u),v);
             }
           }
-          // Wrinkles and interpolation can push the display mesh back inside
-          // the shoe even when every coarse simulation particle is outside.
-          for(const shoe of shoes)shoe.project(arr,q2);
         }
+        for(const shoe of shoes)shoe.projectFaces(mesh.geometry);
         attr.needsUpdate=true;mesh.geometry.computeVertexNormals();
         // The ring closes on a duplicated column; without this the seam line
         // would be shaded as a hard crease down the centre front.
