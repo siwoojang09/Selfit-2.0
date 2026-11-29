@@ -1,4 +1,4 @@
-import {shopProducts,byId,editorialLooks,matchesShopQuery} from './shop-data.mjs?v=2026-11-28a';
+import {shopProducts,byId,editorialLooks,matchesShopQuery} from './shop-data.mjs?v=2026-11-29wide';
 import {setSiteNav} from './site-nav.mjs?v=2026-11-28a';
 import {readCart,writeCart,addCartItem} from './shop-cart.mjs?v=2026-11-28a';
 

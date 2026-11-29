@@ -1,12 +1,12 @@
 // Selfit 2.0 — ten-screen app shell.
 // Splash · style onboarding · home · AI stylist · shop · product ·
 // fit compare · 3D try-on link · closet · my page.
-import {builtins,garmentTypes,measurementFields,pantsMeasurementFields} from './catalog-data.mjs?v=2026-11-27q';
+import {builtins,garmentTypes,measurementFields,pantsMeasurementFields} from './catalog-data.mjs?v=2026-11-29wide';
 import {products as sampleProducts,recommend,compareSize} from './fit-matches.mjs?v=2026-11-27s';
 import {listReferences,saveReference} from './reference-store.mjs?v=2026-11-27q';
 import {openRegistration} from './register-fit.mjs?v=2026-11-27q';
 import {setSiteNav} from './site-nav.mjs?v=2026-11-28a';
-import {byId as storeCatalog,matchesShopQuery} from './shop-data.mjs?v=2026-11-28a';
+import {byId as storeCatalog,matchesShopQuery} from './shop-data.mjs?v=2026-11-29wide';
 import {readCart,writeCart,addCartItem} from './shop-cart.mjs?v=2026-11-28a';
 
 const $=(s,r=document)=>r.querySelector(s);
@@ -98,7 +98,7 @@ const LOOKS=[
 ];
 
 const CATEGORY={top:'상의',bottom:'하의',outer:'아우터',shoes:'신발'};
-const ORDER=['mood-inside-vtg-hood-jacket','washed-denim-medium-blue','nike-sport-tee-white','trillion-striped-oxford','signature-wide-chino','KC9315','polo-cable-halfzip','underoff-university-hoodie','glossy-hooded-puffer'];
+const ORDER=['mood-inside-vtg-hood-jacket','washed-denim-medium-blue','wide-trousers','nike-sport-tee-white','trillion-striped-oxford','signature-wide-chino','KC9315','polo-cable-halfzip','underoff-university-hoodie','glossy-hooded-puffer'];
 const allProducts=[...builtins.map(g=>({...g,owned:true})),...sampleProducts].sort((a,b)=>{
   const ia=ORDER.indexOf(a.id),ib=ORDER.indexOf(b.id);
   return (ia<0?99:ia)-(ib<0?99:ib);

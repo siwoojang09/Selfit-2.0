@@ -5,7 +5,7 @@ import {products as feedProducts} from './fit-matches.mjs?v=2026-11-27q';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {getReference,listReferences} from './reference-store.mjs?v=2026-11-27q';
 import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-11-27q';
-import {adidas,builtins,measurementFields,pantsMeasurementFields,garmentTypes,listSamples,saveSample,removeSample,readProductPhoto} from './catalog-data.mjs?v=2026-11-27q';
+import {adidas,builtins,measurementFields,pantsMeasurementFields,garmentTypes,listSamples,saveSample,removeSample,readProductPhoto} from './catalog-data.mjs?v=2026-11-29wide';
 setSiteNav('fitting',{page:'fitting'});
 const $=id=>document.getElementById(id);
 const garmentUrls=new WeakMap();

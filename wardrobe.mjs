@@ -3,6 +3,7 @@ import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29walk';
 // All garment dimensions and solver distances are in metres.
 import { makeSkirt } from './cloth.mjs?v=2026-11-27q';
 import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-29cuff';
+import { makeAssetPants } from './asset-pants.mjs?v=2026-11-29wide';
 import { getAvatarFit, bodyWidth } from './fit-body-sections.mjs?v=2026-11-27q';
 
 const TAU = 2 * Math.PI;
@@ -367,14 +368,19 @@ export function createWardrobe(T,body,materials,opts) {
   // modelled waistband, fly, pockets or topstitch, so the drawn jeans can never
   // be what the body wears, not even for the frames before the file arrives.
   const photoPants=Boolean(opts.photoPants);
+  // A file that IS the garment (the owner's own mesh) is worn the same way, but
+  // it is not cut by the pattern: it is placed by the tape and carried by the legs.
+  const ownMeshPants=Boolean(opts.ownMeshPants);
   const hasLower=measured||!opts.selectedOnly||opts.bottom!=='none';
   const skirted=hasLower && !measured && classic && (opts.bottom==='skirt' || (!opts.bottom && opts.model!=='male'));
   let denimAsset=photoPants?(opts.photoAsset||null):null,lastOptions=opts;
   const syncPhotoVisibility=()=>{group.visible=!(photoPants&&!denimAsset);};
   const buildMeasured=options=>{
-    const built=makeMeasuredPants(T,group,body,materials.lower,{...options,photoDenim:photoPants||Boolean(denimAsset)});
+    const built=ownMeshPants
+      ? (denimAsset?makeAssetPants(T,group,body,denimAsset,options):null)
+      : makeMeasuredPants(T,group,body,materials.lower,{...options,photoDenim:photoPants||Boolean(denimAsset)});
     group.traverse(markTrousers);
-    if(denimAsset)applyPhotoAsset(built,denimAsset);
+    if(denimAsset&&!ownMeshPants)applyPhotoAsset(built,denimAsset);
     syncPhotoVisibility();
     return built;
   };
@@ -406,7 +412,7 @@ export function createWardrobe(T,body,materials,opts) {
     lastOptions=options;
     const next=JSON.stringify([options.pants,options.person]);
     if(next===key)return;
-    key=next;main.dispose();
+    key=next;main?.dispose();
     // The deformation palette is bound in the standing pose for every size.
     body.pose(0,false);
     main=buildMeasured(options);

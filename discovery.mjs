@@ -1,5 +1,5 @@
 import {listReferences,saveReference} from './reference-store.mjs?v=2026-11-27q';
-import {adidas,denim,pantsMeasurementFields,garmentTypes,listSamples} from './catalog-data.mjs?v=2026-11-27q';
+import {adidas,denim,pantsMeasurementFields,garmentTypes,listSamples} from './catalog-data.mjs?v=2026-11-29wide';
 import {products,recommend} from './fit-matches.mjs?v=2026-11-27q';
 import {openRegistration} from './register-fit.mjs?v=2026-11-27q';
 import {openComparison} from './compare-fit.mjs?v=2026-11-27q';

@@ -1,4 +1,4 @@
-import {builtins} from './catalog-data.mjs?v=2026-11-27q';
+import {builtins} from './catalog-data.mjs?v=2026-11-29wide';
 import {products} from './fit-matches.mjs?v=2026-11-27q';
 
 const storefront = {
@@ -11,7 +11,7 @@ const photos = {
   'SF-T01': 'catalog/tee.webp',
   'SF-S01': 'catalog/overshirt.webp'
 };
-const order = ['mood-inside-vtg-hood-jacket','washed-denim-medium-blue','nike-sport-tee-white','SF-H01','KC9315','signature-wide-chino','SF-S01','SF-T01','underoff-university-hoodie','trillion-striped-oxford'];
+const order = ['mood-inside-vtg-hood-jacket','washed-denim-medium-blue','wide-trousers','nike-sport-tee-white','SF-H01','KC9315','signature-wide-chino','SF-S01','SF-T01','underoff-university-hoodie','trillion-striped-oxford'];
 const all = [...builtins,...products];
 const brandAliases={adidas:'아디다스',nike:'나이키','mood inside':'무드인사이드',
   'polo ralph lauren':'폴로 랄프 로렌',trillion:'트릴리온',underoff:'언더오프',signature:'시그니처'};

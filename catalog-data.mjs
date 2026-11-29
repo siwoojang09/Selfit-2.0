@@ -79,7 +79,22 @@ export const trillionOxford={
 // Only the garments the owner actually has: the studio's drawn samples are not
 // products, and a wardrobe of stand-ins makes the fitting room look emptier than
 // it is. The mannequin and the studio crew remain as the body it is fitted on.
-export const builtins=[adidas,glossyPuffer,moodJacket,nikeTee,underoffHoodie,poloCable,trillionOxford,chino,denim];
+
+// CUSTOM wide trousers: the owner sent this one as a finished GLB rather than a
+// shop listing, so there is no label chart to quote. M is the file measured as it
+// stands (waist 102 cm round, hip 108, thigh 69, hem 71, outseam 102, rise 49);
+// S/L/XL follow that run at -6%/+6%/+12% width and -2/+2/+4 cm length until the
+// owner sends the label's own numbers.
+export const wideTrousers={
+  id:'wide-trousers',code:'',brand:'CUSTOM',name:'와이드 트라우저',colourName:'슬레이트 블루',
+  type:'pants',category:'bottom',color:'#4c5e6e',photo:'catalog/wide-trousers.webp',material:'cotton',
+  source:'첨부 3D 실측 · 임시 표준표',
+  sizes:[
+    ['S',100,47.5,51,32,46,33],['M',102,51,54,34.5,49,35.5],
+    ['L',104,54.5,57,36.5,52,38],['XL',106,58,60,38.5,55,40.5]
+  ].map(([label,length,waist,hip,thigh,rise,hem])=>({label,length,waist,hip,thigh,rise,hem}))
+};
+export const builtins=[adidas,glossyPuffer,moodJacket,nikeTee,underoffHoodie,poloCable,trillionOxford,chino,denim,wideTrousers];
 let connection;
 function openStore(){
   if(connection)return connection;

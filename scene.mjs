@@ -2,12 +2,13 @@ import {setFittingLayers} from './clothing-layers.mjs';
 import * as THREE from './vendor/three.module.js';
 import { weaveMapsFor, denimMapsFor, loadTwillField, applySheen, luminanceField, reliefNormals, reliefRoughness } from './fabric-pbr.mjs?v=2026-11-27q';
 import { attachSample } from './sample-garment.mjs?v=2026-11-27q';
-import { createWardrobe } from './wardrobe.mjs?v=2026-11-29cuff';
+import { createWardrobe } from './wardrobe.mjs?v=2026-11-29wide';
 import { projectWardrobe, garmentColors } from './projection.mjs?v=2026-11-27q';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {wearer} from './hoodie-fit.mjs?v=2026-11-27q';
 import { makeMannequin } from './mannequin.mjs?v=2026-11-29layers';
-import { loadGarmentAsset, peekGarment, hasPhotoGarment } from './photo-denim.mjs?v=2026-11-27q';
+import { loadGarmentAsset, peekGarment, hasPhotoGarment } from './photo-denim.mjs?v=2026-11-29wide';
+import { hasOwnMeshPants } from './asset-pants.mjs?v=2026-11-29wide';
 import { loadHoodieAsset, peekHoodieAsset, hasPhotoHoodie } from './photo-hoodie.mjs?v=2026-11-27q';
 import { loadTopAsset, peekTopAsset, hasPhotoTop } from './photo-top.mjs?v=2026-11-27q';
 import { createSoftwareRenderer } from './software.mjs?v=2026-11-29layers';
@@ -342,7 +343,7 @@ export function createScene(container, opts, gestureSurface = container) {
     // a fresh look starts out wearing the right file instead of the pair the
     // scene wore last, one frame later.
     const pantsId=opts.pants&&opts.pants.id?String(opts.pants.id):'';
-    if(pantsId&&hasPhotoGarment(opts.pants)&&!denimAssets.has(pantsId)){
+    if(pantsId&&wearsFilePants(opts.pants)&&!denimAssets.has(pantsId)){
       const ready=peekGarment(pantsId);
       if(ready)denimAssets.set(pantsId,ready);
     }
@@ -356,7 +357,7 @@ export function createScene(container, opts, gestureSurface = container) {
       const shirt=clothMaterial(colors.top), bottom=clothMaterial(colors.lower);
       const figure=makeMannequin(shirt,model);
       const clothes=createWardrobe(THREE,figure,{top:shirt,lower:bottom},{...opts,model,outfit,
-        photoPants:hasPhotoGarment(opts.pants),photoAsset:pantsAsset});
+        photoPants:wearsFilePants(opts.pants),ownMeshPants:hasOwnMeshPants(opts.pants),photoAsset:pantsAsset});
       figure.pose(0,false);
       clothes.pose(0,{...opts,walking:false},0);
       if(!opts.selectedOnly && !opts.sample && !opts.pants)projectWardrobe(figure,clothes,model,outfit,{top:shirt,lower:bottom},()=>{dirty=true;});
@@ -421,12 +422,18 @@ export function createScene(container, opts, gestureSurface = container) {
     return false;
   }
 
+  // A lower garment can arrive as a finished file twice over: a photographed pair
+  // on the studio's pattern (photo-denim), or the owner's own mesh (asset-pants).
+  // Both are transferred, parsed and cached the same way and worn through the
+  // wardrobe; only the builder differs.
+  const wearsFilePants=pants=>hasPhotoGarment(pants)||hasOwnMeshPants(pants);
+
   // Put the photographed jeans on every look the scene holds. The first call
   // may have to wait for the transfer; after that the parsed asset is shared, so
   // a new look, a size change or a model switch wears it immediately.
   function adoptDenimAsset() {
     const id = opts.pants && opts.pants.id ? String(opts.pants.id) : '';
-    if (!id || !hasPhotoGarment(opts.pants)) return;
+    if (!id || !wearsFilePants(opts.pants)) return;
     let asset = denimAssets.get(id) || peekGarment(id);
     if (!asset) {
       if (denimLoading.has(id)) return;
@@ -636,7 +643,7 @@ export function createScene(container, opts, gestureSurface = container) {
       wardrobe.group.scale.set(hipScale,heightRatio,hipScale);
       body.anatomy.setWearer(user);
     }
-    if (hasPhotoGarment(opts.pants)) adoptDenimAsset();
+    if (wearsFilePants(opts.pants)) adoptDenimAsset();
     if(changedLook || 'sample' in changes || 'pants' in changes || 'person' in changes || 'bodyOnly' in changes){
       const photographed=hasPhotoHoodie(displayTop);
       const photographedTop=hasPhotoTop(displayTop);
@@ -649,7 +656,7 @@ export function createScene(container, opts, gestureSurface = container) {
         else sampleGarment=attachSample(body,upper,wardrobe.lowerColliders);
         sampleGarment.pose(phase,opts,0);
       }else if(sampleGarment){sampleGarment.dispose();sampleGarment=null;}
-      const lowerPending=opts.selectedOnly&&hasPhotoGarment(opts.pants)&&!wardrobe.denimAsset;
+      const lowerPending=opts.selectedOnly&&wearsFilePants(opts.pants)&&!wardrobe.denimAsset;
       const bareLower=opts.selectedOnly&&(lowerPending||(!opts.pants&&opts.bottom==='none'));
       body.shoeMeshes.forEach(mesh=>{mesh.visible=!bareLower;});
       body.anatomy.setCoverage(Boolean(opts.bodyOnly),{
@@ -660,7 +667,7 @@ export function createScene(container, opts, gestureSurface = container) {
     }
     // A photographed pair wears its own material on every piece, so the shared
     // cloth material is never painted for it.
-    if (!hasPhotoGarment(opts.pants)) {
+    if (!wearsFilePants(opts.pants)) {
       if (opts.pants && (opts.pants.material||'denim')==='denim' && !wardrobe.denimAsset) {
         if(!lower.userData.measuredWash){
           // The wash layer is one shaded surface per leg size, woven at a true
