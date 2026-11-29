@@ -88,7 +88,7 @@ export function makePanel(rest, rows, cols, closed=true, pinnedRows=1){
 
 // Each cuff owns one side of the bisector between the two posed leg axes.
 // This coarse contact surface keeps opposing inner seams apart during a stride.
-export function legContact(limbs,sideIndex){
+export function legContact(limbs,sideIndex,shoes=[]){
   function centreAt(limb,y,key){
     const t=Math.max(0,Math.min(1,(y-limb.a.y)/(limb.b.y-limb.a.y||-1e-6)));
     return limb.a[key]+t*(limb.b[key]-limb.a[key]);
@@ -115,14 +115,7 @@ export function legContact(limbs,sideIndex){
     const gap=Math.hypot(dx,dz)||1;
     const plane=((p[q]-(cx+px)/2)*dx+(p[q+2]-(cz+pz)/2)*dz)/gap;
     if(plane<pad){p[q]+=(pad-plane)*dx/gap;p[q+2]+=(pad-plane)*dz/gap;hit=true;}
-    const foot=limbs[own+1].b;
-    const rx=.052+pad,ry=.052+pad,rz=.13+pad;
-    const sx=(p[q]-foot.x)/rx,sy=(p[q+1]-foot.y+.038)/ry,sz=(p[q+2]-foot.z-.045)/rz;
-    const norm=Math.sqrt(sx*sx+sy*sy+sz*sz);
-    if(norm<1 && norm>1e-8){
-      const gain=1/norm-1;
-      p[q]+=rx*sx*gain;p[q+1]+=ry*sy*gain;p[q+2]+=rz*sz*gain;hit=true;
-    }
+    for(const shoe of shoes)if(shoe.projectParticle(p,q))hit=true;
     if(p[q+1]<pad){p[q+1]=pad;hit=true;}
     if(hit && last){
       // Dissipate sliding velocity without reversing the collision correction.

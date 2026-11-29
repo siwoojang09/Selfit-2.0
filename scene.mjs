@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import { weaveMapsFor, denimMapsFor, loadTwillField, applySheen, luminanceField, reliefNormals, reliefRoughness } from './fabric-pbr.mjs?v=2026-11-27q';
 import { attachSample } from './sample-garment.mjs?v=2026-11-27q';
-import { createWardrobe } from './wardrobe.mjs?v=2026-11-29faces';
+import { createWardrobe } from './wardrobe.mjs?v=2026-11-29walk';
 import { projectWardrobe, garmentColors } from './projection.mjs?v=2026-11-27q';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {wearer} from './hoodie-fit.mjs?v=2026-11-27q';
@@ -756,7 +756,10 @@ export function createScene(container, opts, gestureSurface = container) {
     if (opts.playing || movingDenim) {
       accumulator = Math.min(.12, accumulator + delta);
       while (accumulator >= stepSize) {
-        if(opts.playing)frameTime += stepSize;
+        if(opts.playing){
+          frameTime+=stepSize;
+          if(opts.walkLoop && frameTime>=8)frameTime%=8;
+        }
         if (opts.playing && opts.walking) phase += stepSize * tau * .83 * limit(Number(opts.speed) || 0, 0, 4);
         poseAndStep(stepSize,accumulator<2*stepSize || Boolean(opts.sample));
         accumulator -= stepSize;

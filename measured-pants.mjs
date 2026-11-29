@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29faces';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29walk';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-27q';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-29walk';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -627,7 +627,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       }
     }
     const cage={rest:cageRest,frames:cageFrame,goal:cageRest.slice(),offset:new Float64Array(cageRest.length),
-      model:makePanel(cageRest,cageRows,cageCols),cols:cageCols,contact:legContact(body.legs,i)};
+      model:makePanel(cageRest,cageRows,cageCols),cols:cageCols,contact:legContact(body.legs,i,shoes)};
     const probeIndex=[];
     for(let v=0;v<shell.row.length;v++)if(shell.row[v]<=6&&v%6===0)probeIndex.push(v);
     return {side,i,pieces,frames,solver,target,cage,ripple:new Float32Array(frames.length),shell,probeIndex};

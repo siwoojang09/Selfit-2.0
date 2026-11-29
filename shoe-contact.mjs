@@ -60,6 +60,18 @@ export function shoeContacts(T,body,garment){
         const e=world.elements;
         maxY=e[13]+Math.abs(e[1])*.07+Math.abs(e[5])*.04+Math.abs(e[9])*.19;
       },
+      projectParticle(array,q){
+        if(array[q+1]>maxY)return false;
+        point.fromArray(array,q).applyMatrix4(local);
+        const u=(point.x-map.x0)/cell,v=(point.z-map.z0)/cell;
+        if(u<0||v<0||u>=map.width-1||v>=map.height-1)return false;
+        const x=Math.floor(u),z=Math.floor(v),i=z*map.width+x;
+        const a=u-x,b=v-z,h=map.heights;
+        const top=(h[i]*(1-a)+h[i+1]*a)*(1-b)+(h[i+map.width]*(1-a)+h[i+map.width+1]*a)*b;
+        if(point.y>=top)return false;
+        point.y=top;point.applyMatrix4(world).toArray(array,q);
+        return true;
+      },
       projectFaces(geometry){
         const positions=geometry.attributes.position,array=positions.array,indices=geometry.index.array;
         let cache=scratch.get(geometry);

@@ -1,6 +1,7 @@
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29walk';
 // All garment dimensions and solver distances are in metres.
 import { makeSkirt } from './cloth.mjs?v=2026-11-27q';
-import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-29faces';
+import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-29walk';
 import { getAvatarFit, bodyWidth } from './fit-body-sections.mjs?v=2026-11-27q';
 
 const TAU = 2 * Math.PI;
@@ -204,6 +205,7 @@ function tailorWaist(T,body,mat,male,short,ky=1){
 const rows=34, cols=48;
 function makePants(T,group,body,mat,opts,ky=1){
   const short=opts.outfit==='casual',male=opts.model==='male';
+  const shoes=short?[]:shoeContacts(T,body,group);
   const breadth=male?1.12:1;
   tailorWaist(T,body,mat,male,short,ky);
   // Fitted upper yoke blends into two moving trouser panels below the crotch.
@@ -248,6 +250,7 @@ function makePants(T,group,body,mat,opts,ky=1){
     const turbulence=clamp(Number(options.turbulence ?? .2));
     const step=clamp(dt,0,.034);
     elapsed+=step;
+    for(const shoe of shoes)shoe.update();
     for(let k=0;k<2;k++){
       const {mesh,sign,current}=pieces[k];
       const upper=body.legs[2*k],lower=body.legs[2*k+1],top=upper.a,knee=upper.b,ankle=lower.b;
@@ -306,6 +309,7 @@ function makePants(T,group,body,mat,opts,ky=1){
           arr[t+2]=mix(wz0,lowZ,bifurcate);
         }
       }
+      for(const shoe of shoes)shoe.projectFaces(mesh.geometry);
       mesh.geometry.attributes.position.needsUpdate=true;
       mesh.geometry.computeVertexNormals();
       // Smooth the duplicate UV seam through flexion.

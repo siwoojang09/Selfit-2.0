@@ -384,7 +384,7 @@ function sync(){
 function options(){
   const outfit=bottom==='shorts'?'casual':bottom==='slacks'?'tailored':'classic';
   const wearable=waistShortfall()?null:pants;
-  return {...physics,grid:bodyOnly?studyGrid:physics.grid,person:bodyInputsByModel[avatar],bodyOnly,selectedOnly:true,sample:upper,pants:wearable,model:avatar,bottom:pants?(wearable?'trousers':'none'):bottom,outfit:pants?'classic':outfit,fabric:pants?(pants.material||'denim'):lowerFabric,color:pants?pants.color:colors[lowerFabric],playing,walking:poseWalk,speed:physics.speed,view:cameraView,wireframe:wire};
+  return {...physics,walkLoop:loop,grid:bodyOnly?studyGrid:physics.grid,person:bodyInputsByModel[avatar],bodyOnly,selectedOnly:true,sample:upper,pants:wearable,model:avatar,bottom:pants?(wearable?'trousers':'none'):bottom,outfit:pants?'classic':outfit,fabric:pants?(pants.material||'denim'):lowerFabric,color:pants?pants.color:colors[lowerFabric],playing,walking:poseWalk,speed:physics.speed,view:cameraView,wireframe:wire};
 }
 async function apply(){
   sync();
@@ -451,9 +451,8 @@ function tick(){
   tickId=0;
   if(!playing)return;
   const current=window.DrapeEngine.getTime();
-  if(current>=8){
-    window.DrapeEngine.set({time:loop?current%8:8});
-    if(!loop){playing=false;apply();}
+  if(!loop && current>=8){
+    window.DrapeEngine.set({time:8});playing=false;apply();
   }
   if($('timeSeek')){$('timeSeek').value=Math.min(current,8);$('timeOut').textContent=Math.min(current,8).toFixed(2)+' s';}
   if(playing)tickId=requestAnimationFrame(tick);
@@ -511,7 +510,7 @@ function environment(){
   };
   $('fabricPick').onchange=e=>{lowerFabric=e.target.value;apply();};
   $('viewPick').onchange=e=>{cameraView=e.target.value;apply();};
-  $('repeatPick').onchange=e=>{loop=e.target.checked;};
+  $('repeatPick').onchange=e=>{loop=e.target.checked;apply();};
   $('timeSeek').oninput=async e=>{
     const t=+e.target.value;playing=false;poseWalk=true;$('timeOut').textContent=t.toFixed(2)+' s';
     await apply();if(ready)window.DrapeEngine.set({time:t});

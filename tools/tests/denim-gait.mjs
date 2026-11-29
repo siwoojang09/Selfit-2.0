@@ -37,19 +37,25 @@ for(const denimPreset of ['standard','light','stretch']){
     }
   }
   function run(frames,walking,wind){
-    let maxHem=0,knee=0,lastMoving=0;
+    const initial=pants.probe.flat();
+    let maxHem=0,knee=0,lastMoving=0,maxRms=0;
     for(let f=0;f<frames;f++){
       if(walking){phase+=Math.PI/36;body.pose(phase,true);}
       opts.wind=wind;const display=f%24===0||f===frames-1;
       pants.pose(phase,opts,1/60,display);
-      if(display)checkCuffs();
+      if(display){
+        checkCuffs();
+        const current=pants.probe.flat();
+        const squared=current.reduce((sum,p,i)=>sum+p.reduce((s,x,k)=>s+(x-initial[i][k])**2,0),0);
+        maxRms=Math.max(maxRms,Math.sqrt(squared/current.length));
+      }
       const stats=pants.secondary;
       maxHem=Math.max(maxHem,stats.hem);knee=Math.max(knee,stats.kneeDisplacement);
       if(stats.hemSpeed>.025)lastMoving=f+1;
     }
     assert(pants.probe.flat(2).every(Number.isFinite));
     assert(maxHem<.45 && Number.isFinite(pants.secondary.hemSpeed));
-    return {maxHem,knee,settleSeconds:lastMoving/60,endSpeed:pants.secondary.hemSpeed};
+    return {maxHem,maxRms,knee,settleSeconds:lastMoving/60,endSpeed:pants.secondary.hemSpeed};
   }
   run(120,false,0);
   const walk=run(108,true,0),stop=run(240,false,0);
@@ -59,5 +65,5 @@ for(const denimPreset of ['standard','light','stretch']){
   assert(overShoe>0,'Expected cuff samples above footwear');
   pants.dispose();
 }
-assert(new Set(results.map(r=>r.gust.maxHem.toFixed(3))).size===3);
+assert(new Set(results.map(r=>r.gust.maxRms.toFixed(3))).size===3);
 console.log(JSON.stringify(results,null,2));
