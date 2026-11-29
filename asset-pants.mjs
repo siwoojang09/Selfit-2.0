@@ -163,7 +163,7 @@ export function makeAssetPants(T, group, body, asset, opts) {
   // shape and nothing is ever pulled inward.
   const w = fit.w;
   const clearance = 0.010;
-  const drapeBottom = Math.max(bandY - 0.30, fit.hemY + 0.15);
+  const drapeBottom = Math.max(bandY - 0.22, fit.hemY + 0.15);
   for (let i = 0; i < count; i++) {
     const y = position.getY(i);
     if (y < drapeBottom) continue;
@@ -171,7 +171,12 @@ export function makeAssetPants(T, group, body, asset, opts) {
     const dx = position.getX(i), dz = position.getZ(i) - section.cz;
     const r = Math.hypot(dx, dz);
     if (r < 1e-4) continue;
-    const need = w.radialAt(y, Math.atan2(dx, dz)) * (w.widthAt ? w.widthAt(y) : 1) + clearance;
+    const bodyR = w.radialAt(y, Math.atan2(dx, dz)) * (w.widthAt ? w.widthAt(y) : 1);
+    // A surface folded deep inside the section radius is the crotch bridge or the
+    // inside of a pleat, not the outside of the cloth: lifting those would push a
+    // bulge out between the legs instead of holding the band off the body.
+    if (r < bodyR * 0.62) continue;
+    const need = bodyR + clearance;
     if (r < need) {
       const grow = need / r;
       position.setXYZ(i, dx * grow, y, section.cz + dz * grow);
