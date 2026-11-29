@@ -1,3 +1,4 @@
+import {markFootwear} from './clothing-layers.mjs';
 import * as THREE from './vendor/three.module.js';
 
 import {anatomyLibrary} from './body-library.mjs?v=2026-11-27q';
@@ -164,6 +165,7 @@ export function makeMannequin(topMaterial, model = 'female', anatomySource=anato
   const teeMeshes=[],shoeMeshes=[];
   group.traverse(mesh=>{if(mesh.isMesh && mesh.material===topMaterial) teeMeshes.push(mesh);});
   limbs.forEach(({ankle})=>ankle.traverse(mesh=>{if(mesh.isMesh)shoeMeshes.push(mesh);}));
+  shoeMeshes.forEach(markFootwear);
   const parts={pelvis,torso,head,arms,limbs};
   const anatomy=attachAnatomicalBody(anatomySource,group,parts,model);
   if(male){torso.scale.set(1.12,1,1.06);head.scale.x=.94;}

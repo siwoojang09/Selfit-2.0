@@ -132,6 +132,8 @@ export function createSoftwareRenderer() {
       if (object.material.transparent && !object.material.depthWrite && object.geometry.type === 'PlaneGeometry') return;
       const geom=object.geometry, pos=geom.attributes.position, norm=geom.attributes.normal;
       const mat=Array.isArray(object.material)?object.material[0]:object.material;
+      // Depth is stored in NDC (-1..1), twice the WebGL window-depth range.
+      const depthBias=mat.polygonOffset?mat.polygonOffsetUnits*2/0xffffff:0;
       const vertexColors=mat.vertexColors && geom.attributes.color;
       const stride=vertexColors?13:10;
       const map = mat.map;
@@ -194,7 +196,7 @@ export function createSoftwareRenderer() {
             const v=((cy-ay)*(x+.5-cx)+tail)/denominator;
             const u=1-w-v;
             if(w<0||v<0||u<0) continue;
-            const idx=y*width+x,z=w*verts[a+2]+v*verts[b+2]+u*verts[c+2];
+            const idx=y*width+x,z=w*verts[a+2]+v*verts[b+2]+u*verts[c+2]+depthBias;
             if(z>=depth[idx]) continue;
             const shade = w*verts[a+3]+v*verts[b+3]+u*verts[c+3];
             let red = rr*shade, green = gg*shade, blue = bb*shade;

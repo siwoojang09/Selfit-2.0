@@ -1,15 +1,16 @@
+import {setFittingLayers} from './clothing-layers.mjs';
 import * as THREE from './vendor/three.module.js';
 import { weaveMapsFor, denimMapsFor, loadTwillField, applySheen, luminanceField, reliefNormals, reliefRoughness } from './fabric-pbr.mjs?v=2026-11-27q';
 import { attachSample } from './sample-garment.mjs?v=2026-11-27q';
-import { createWardrobe } from './wardrobe.mjs?v=2026-11-29walk';
+import { createWardrobe } from './wardrobe.mjs?v=2026-11-29layers';
 import { projectWardrobe, garmentColors } from './projection.mjs?v=2026-11-27q';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {wearer} from './hoodie-fit.mjs?v=2026-11-27q';
-import { makeMannequin } from './mannequin.mjs?v=2026-11-27q';
+import { makeMannequin } from './mannequin.mjs?v=2026-11-29layers';
 import { loadGarmentAsset, peekGarment, hasPhotoGarment } from './photo-denim.mjs?v=2026-11-27q';
 import { loadHoodieAsset, peekHoodieAsset, hasPhotoHoodie } from './photo-hoodie.mjs?v=2026-11-27q';
 import { loadTopAsset, peekTopAsset, hasPhotoTop } from './photo-top.mjs?v=2026-11-27q';
-import { createSoftwareRenderer } from './software.mjs?v=2026-11-27q';
+import { createSoftwareRenderer } from './software.mjs?v=2026-11-29layers';
 
 const limit = THREE.MathUtils.clamp;
 const tau = Math.PI * 2;
@@ -696,7 +697,7 @@ export function createScene(container, opts, gestureSurface = container) {
       body.anatomy.setWireframe(Boolean(opts.wireframe));
     }
     if ('bodyOnly' in changes || 'grid' in changes){
-      cam.layers.set(opts.bodyOnly?1:0);
+      setFittingLayers(cam,opts.bodyOnly);
       grid.visible=Boolean(opts.grid);
       scene.userData.bodyStudy=Boolean(opts.bodyOnly);
       scene.background = opts.bodyOnly ? scene.userData.backdropBody : scene.userData.backdrop;

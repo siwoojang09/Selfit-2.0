@@ -1,3 +1,4 @@
+import {markTrousers} from './clothing-layers.mjs';
 import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29walk';
 // All garment dimensions and solver distances are in metres.
 import { makeSkirt } from './cloth.mjs?v=2026-11-27q';
@@ -200,6 +201,7 @@ function tailorWaist(T,body,mat,male,short,ky=1){
   fastener.rotation.x=Math.PI/2;
   fastener.position.fromArray(point(0,.017,.003));
   yoke.add(fastener);
+  yoke.traverse(markTrousers);
 }
 
 const rows=34, cols=48;
@@ -231,6 +233,7 @@ function makePants(T,group,body,mat,opts,ky=1){
   for(let k=0;k<2;k++){
     const sign=k===0?-1:1;
     const mesh=panel(T,group,mat,short?'Denim Bermuda shorts panel':'Straight trouser panel',rows,cols,()=>[0,0,0],sign<0);
+    markTrousers(mesh);
     mesh.userData.garmentPart= k===0?'legLeft':'legRight';
     mesh.frustumCulled=false;
     mesh.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
@@ -370,6 +373,7 @@ export function createWardrobe(T,body,materials,opts) {
   const syncPhotoVisibility=()=>{group.visible=!(photoPants&&!denimAsset);};
   const buildMeasured=options=>{
     const built=makeMeasuredPants(T,group,body,materials.lower,{...options,photoDenim:photoPants||Boolean(denimAsset)});
+    group.traverse(markTrousers);
     if(denimAsset)applyPhotoAsset(built,denimAsset);
     syncPhotoVisibility();
     return built;

@@ -1,4 +1,5 @@
 // Run the fitting room's M pattern through three steps and a stationary side gust.
+import {footwearLayer} from '../../clothing-layers.mjs';
 import assert from 'node:assert/strict';
 import * as THREE from '../../vendor/three.module.js';
 import {readFile} from 'node:fs/promises';
@@ -22,6 +23,7 @@ for(const denimPreset of ['standard','light','stretch']){
   let phase=0;
   // Cast down onto the visible shoe triangles at rendered cuff vertices.
   const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),origin=new THREE.Vector3();
+  ray.layers.set(footwearLayer);
   let overShoe=0;
   function checkCuffs(){
     for(const part of pants.parts.filter(p=>p.layer==='shell')){
