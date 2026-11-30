@@ -64,6 +64,11 @@ sleeve_i = next(i for i, m in enumerate(meta) if m['name'] == 'Sleeve')
 seam_i = next(i for i, m in enumerate(meta) if m['name'] == 'Dropped shoulder seam')
 SEAM_Y = float(piece_pos(seam_i)[:, 1].mean())
 SLEEVE_END = float(piece_pos(sleeve_i)[:, 1].min())
+# The top of the cap, not the shoulder seam: the cloth above the seam is worn
+# over the shoulder and up to the collar, and the flat lay's sleeve band covers
+# that cloth too. Starting the atlas at the seam landed every cap vertex on the
+# atlas's first row, so the cream tapes stopped a hand's width below the collar.
+SLEEVE_TOP = float(piece_pos(sleeve_i)[:, 1].max())
 
 hood_i = next(i for i, m in enumerate(meta) if m['name'] == 'Folded hood')
 hood_pos = piece_pos(hood_i)
@@ -86,7 +91,11 @@ def uv_ring(pos, cols, top=APEX, length=BODY_LEN):
         total = arc[-1] or 1.0
         sl = slice(i * (cols + 1), (i + 1) * (cols + 1))
         out[sl, 0] = arc / total
-        out[sl, 1] = np.clip((top - ring[:, 1]) / length, 0.0, 1.0)
+        # One v for the whole ring: a row of the pattern is a level line of the
+        # garment, so the photograph's horizontal features (the pocket mouth,
+        # the rib) have to stay level in the atlas instead of following the
+        # fold the row happens to carry.
+        out[sl, 1] = np.clip((top - float(ring[:, 1].mean())) / length, 0.0, 1.0)
     return out
 
 
@@ -101,7 +110,7 @@ def uv_sleeve(pos, cols, arm):
     out = np.zeros((len(pos), 2), np.float32)
     angles = 2 * np.pi * np.arange(cols + 1) / cols
     outer = (-np.pi / 2 if arm == 0 else np.pi / 2) % (2 * np.pi)
-    span = SEAM_Y - SLEEVE_END
+    span = SLEEVE_TOP - SLEEVE_END
     for i, ring in enumerate(rings):
         arc = ring_arcs(ring)
         P = arc[-1] or 1.0
@@ -114,7 +123,9 @@ def uv_sleeve(pos, cols, arm):
         u = np.where(front, .5 * mag, .5 + .5 * mag)
         sl = slice(i * (cols + 1), (i + 1) * (cols + 1))
         out[sl, 0] = u
-        out[sl, 1] = np.clip((SEAM_Y - ring[:, 1]) / span, 0.0, 1.0)
+        # As on the body: the ring's own height, so the three tapes descend the
+        # arm straight instead of stepping with each ring's fold.
+        out[sl, 1] = np.clip((SLEEVE_TOP - float(ring[:, 1].mean())) / span, 0.0, 1.0)
     return out
 
 
@@ -250,7 +261,7 @@ def build():
         mr = np.zeros(rough_img.shape + (3,), np.uint8)
         mr[:, :, 1] = rough_img
         wrap = 1 if tag == 'zip' else 0
-        c = g.texture(g.image(jpeg(colour_img, 92), 'image/jpeg'), wrap)
+        c = g.texture(g.image(jpeg(colour_img, 95), 'image/jpeg'), wrap)
         n = g.texture(g.image(jpeg(normal_img, 86), 'image/jpeg'), wrap)
         m = g.texture(g.image(jpeg(mr, 85), 'image/jpeg'), wrap)
         g.materials.append({
@@ -267,11 +278,16 @@ def build():
 
     # 0.62 brings the cotton's black to the tone the product photograph shows
     # under this scene's two-stop-brighter studio lights.
+    # No tone factor: the atlas already holds the garment's own albedo, and
+    # multiplying all of it down took the cream tapes and the trefoil with the
+    # black — a 0.62 factor turned 210-white tape into 130-grey. The cloth tone
+    # in `build_atlas` is baked at the value this scene shows, so the tape and
+    # the badge keep the photograph's contrast.
     material_index = {
-        'body': photo_material('kc9315 cotton photo', 'body', .62),
-        'sleeve': photo_material('kc9315 sleeve photo', 'sleeve', .62),
-        'hood': photo_material('kc9315 hood photo', 'hood', .62),
-        'zip': photo_material('kc9315 zip photo', 'zip', .45),
+        'body': photo_material('kc9315 cotton photo', 'body', 1.0),
+        'sleeve': photo_material('kc9315 sleeve photo', 'sleeve', 1.0),
+        'hood': photo_material('kc9315 hood photo', 'hood', 1.0),
+        'zip': photo_material('kc9315 zip photo', 'zip', .62),
     }
     # The zip's cloth tape is plain black webbing; only the teeth are metal, so
     # the photographed strip goes on the coil alone and cannot widen the zip.

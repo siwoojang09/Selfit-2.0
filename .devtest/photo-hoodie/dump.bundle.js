@@ -13430,7 +13430,7 @@
   };
   "undefined" != typeof __THREE_DEVTOOLS__ && __THREE_DEVTOOLS__.dispatchEvent(new CustomEvent("register", { detail: { revision: t } })), "undefined" != typeof window && (window.__THREE__ ? console.warn("WARNING: Multiple instances of Three.js being imported.") : window.__THREE__ = t);
 
-  // garment-contact.mjs?v=2026-11-30hood3
+  // garment-contact.mjs?v=2026-11-30hood4
   var tau = Math.PI * 2;
   var directions = 32;
   var sectors = 64;
@@ -13541,7 +13541,7 @@
     } };
   }
 
-  // body-sections-data.mjs?v=2026-11-30hood3
+  // body-sections-data.mjs?v=2026-11-30hood4
   var sections = {
     female: [
       [322.4, 173.8, 90.6, 1710.9, 173.8, 174.9, 177, 180.1, 185.4, 191.7, 201.2, 212.8, 227.6, 244.4, 263.4, 278.1, 288.7, 296, 301.3, 306.6, 310.8, 316.1, 319.2, 322.4, 323.4, 323.4, 317.1, 309.7, 296, 281.3, 267.6, 246.5, 227.6, 212.8, 201.2, 191.7, 185.4, 180.1, 177, 174.9, 173.8],
@@ -13732,7 +13732,7 @@
   };
   var sectionBase = { female: 0.6243, male: 0.6655 };
 
-  // fit-body-sections.mjs?v=2026-11-30hood3
+  // fit-body-sections.mjs?v=2026-11-30hood4
   function sectionSample(rows, base, y2) {
     const index = Math.max(0, Math.min(rows.length - 1, (y2 - base) * 100));
     const lower = Math.floor(index);
@@ -13787,7 +13787,7 @@
   }
   var widths = { female: knots(widthKnots.female), male: knots(widthKnots.male) };
 
-  // hoodie-fit.mjs?v=2026-11-30hood3
+  // hoodie-fit.mjs?v=2026-11-30hood4
   var tau2 = 2 * Math.PI;
   var clamp2 = (x2, a2, b2) => Math.min(b2, Math.max(a2, x2));
   var mix2 = (a2, b2, t2) => a2 + (b2 - a2) * t2;
@@ -13929,7 +13929,7 @@
     } };
   }
 
-  // fabric-pbr.mjs?v=2026-11-30hood3
+  // fabric-pbr.mjs?v=2026-11-30hood4
   var tau3 = Math.PI * 2;
   var clamp3 = (v2, low, high) => v2 < low ? low : v2 > high ? high : v2;
   var wrapIndex = (i2, n2) => {
@@ -14068,7 +14068,7 @@
     return material;
   }
 
-  // hoodie-textile.mjs?v=2026-11-30hood3
+  // hoodie-textile.mjs?v=2026-11-30hood4
   var import_meta = {};
   var textiles = {
     knit: {
@@ -14157,7 +14157,7 @@
     });
   }
 
-  // hoodie-finishes.mjs?v=2026-11-30hood3
+  // hoodie-finishes.mjs?v=2026-11-30hood4
   var tau4 = Math.PI * 2;
   var lerp = Qn.lerp;
   function shifted(p2, a2, offset) {
@@ -14279,7 +14279,7 @@
     slider(0.979, 1, true);
   }
 
-  // cloth-dynamics.mjs?v=2026-11-30hood3
+  // cloth-dynamics.mjs?v=2026-11-30hood4
   var clamp4 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var fixedStep = 1 / 120;
   var accelerationLimit = 26;
@@ -14451,7 +14451,7 @@
   var _q = new Ii();
   var _identityMatrix = new cr();
 
-  // photo-hoodie.mjs?v=2026-11-30hood3
+  // photo-hoodie.mjs?v=2026-11-30hood4
   function pieceKey(name) {
     return String(name || "").toLowerCase().replace(/[^a-z]/g, "");
   }
@@ -14953,39 +14953,37 @@
           return [x2, y2, -rz * Math.sqrt(1 - q2 * q2) + 3e-3];
         };
         const hoodMouthX = 0.1, hoodMouthY = hoodNeckY + 0.011;
-        const hoodMouth = (s2) => {
-          const x2 = s2 * hoodMouthX, e2 = Math.abs(s2);
-          const back = Math.sqrt(Math.max(0, 1 - (x2 / hoodMouthX) ** 2));
-          return [x2, hoodMouthY - 0.04 * Math.pow(e2, 1.6), 2e-3 - 0.06 * back];
+        const hoodCrown = 0.095;
+        const hoodPointDepth = 0.112;
+        const hoodHalfWidth = 0.158;
+        const hoodHalfDepth = 0.054;
+        const hoodRim = (a2) => {
+          const e2 = Math.abs(Math.sin(a2));
+          return [
+            Math.sin(a2) * hoodHalfWidth,
+            topY - 0.058 + (hoodCrown + 0.058) * (1 - Math.pow(e2, 1.7)),
+            Math.cos(a2) * hoodHalfDepth - 0.014
+          ];
         };
-        const HOOD_ROLL = 0.93;
-        const hoodCloth = (s2, v3) => {
-          const e2 = Math.abs(s2), m2 = hoodMouth(s2);
-          const wide = smooth(v3, 0.02, 0.34);
-          const half = lerp2(hoodMouthX, 0.126, wide) * (1 - 0.06 * smooth(v3, 0.86, 1) * Math.pow(e2, 4));
-          const x2 = s2 * half;
-          const y2 = lerp2(m2[1], hoodNeckY - (0.262 - 0.026 * e2 * e2), Math.pow(v3, 0.92)) + 24e-4 * Math.sin(v3 * 4.1 + s2 * 1.9) * smooth(v3, 0.15, 0.75) / sy;
-          const back = hoodBack(x2, y2)[2];
-          const bulk = (2e-3 + 0.026 * smooth(v3, 0.03, 0.42) + 8e-3 * smooth(v3, 0.46, 1)) * (1 - 0.94 * smooth(e2, 0.86, 1));
-          const fold = 45e-4 * Math.sin(v3 * 3.1 + s2 * 1.15 + 0.5) * smooth(v3, 0.16, 0.62) + 3e-3 * Math.sin(s2 * 2.4 - v3 * 1.5) * smooth(v3, 0.1, 0.95) + 16e-4 * Math.sin(v3 * 8.5 - e2 * 1.4) * smooth(v3, 0.04, 0.3);
-          return [x2, y2, back - Math.max(12e-4, bulk + fold)];
-        };
+        const hoodTipY = topY - hoodPointDepth;
+        const hoodTipZ = hoodBack(0, hoodTipY)[2] - 6e-3;
         const hoodSurface = (s2, v3) => {
-          if (v3 <= HOOD_ROLL) return hoodCloth(s2, v3);
-          const base = hoodCloth(s2, HOOD_ROLL), e2 = Math.abs(s2);
-          const phi = (v3 - HOOD_ROLL) / (1 - HOOD_ROLL) * Math.PI;
-          const r2 = (0.0135 + 45e-4 * Math.cos(phi)) * (1 - 0.8 * Math.pow(e2, 4));
-          return [base[0], base[1] - r2 * Math.sin(phi), base[2] + r2 * (1 - Math.cos(phi))];
+          const rim = hoodRim(Math.PI + s2 * Math.PI / 2), t2 = clamp5(v3, 0, 1), e2 = Math.abs(s2);
+          const fall = Math.pow(1 - t2, 0.94);
+          const x2 = rim[0] * fall + (rim[0] >= 0 ? 1 : -1) * 6e-3 * smooth(t2, 0.955, 1);
+          const y2 = lerp2(rim[1], hoodTipY, Math.pow(t2, 0.9)) + 2e-3 * Math.sin(t2 * 3.2 + s2 * 1.6) * smooth(t2, 0.1, 0.78) / sy;
+          const zc2 = lerp2(rim[2], hoodTipZ, Math.pow(t2, 0.86)) - 0.012 * Math.sin(Math.PI * t2) * (1 - Math.pow(e2, 3));
+          const back = hoodBack(x2, y2)[2];
+          return [x2, y2, y2 < topY - 4e-3 ? Math.min(zc2, back - 3e-3) : zc2];
         };
         const hoodRoll = (s2, v3) => {
-          const e2 = Math.abs(s2), c2 = hoodMouth(s2), phi = v3 * tau5;
-          const x2 = c2[0] / hoodMouthX, r2 = Math.sqrt(Math.max(0, 1 - x2 * x2));
-          const wall = (0.0105 + 35e-4 * Math.cos(phi)) * (1 - 0.86 * Math.pow(e2, 6));
-          const centre = [c2[0] + x2 * 35e-4, c2[1] + 0.0105, c2[2] - r2 * 35e-4];
+          const a2 = Math.PI + s2 * Math.PI / 2, rim = hoodRim(a2), phi = v3 * tau5;
+          const nx = Math.sin(a2), nz = Math.cos(a2);
+          const wall = 0.0105 * (0.34 + 0.66 * Math.sqrt(Math.max(0, 1 - 0.72 * Math.pow(Math.abs(s2), 2))));
           return [
-            centre[0] + x2 * wall,
-            centre[1] + wall * Math.sin(phi),
-            centre[2] - r2 * wall
+            rim[0] + nx * wall * Math.cos(phi),
+            rim[1] + wall * Math.sin(phi),
+            rim[2] + nz * wall * Math.cos(phi)
           ];
         };
         if (pullover && !pattern) {
@@ -15022,8 +15020,10 @@
           return [Math.sin(a2) * lerp2(0.054, 0.081 + 0.035 * back, v3), 1.47 * KY - 0.037 * Math.max(c2, 0) ** 2 - 0.132 * back ** 2 * v3, Math.cos(a2) * lerp2(0.048, 0.061 + 0.05 * back, v3) - 0.02 * back * v3];
         });
         panel(upper, rib, "Neck lining", 4, 48, (v3, u2) => {
-          const a2 = u2 * tau5, c2 = Math.cos(a2);
-          return [Math.sin(a2) * lerp2(0.0575, 0.056, v3), 1.463 * KY - 0.03 * Math.max(c2, 0) ** 2 - 0.024 * v3, Math.cos(a2) * lerp2(0.0495, 0.048, v3) + 3e-3];
+          const a2 = Math.PI * 0.5 + u2 * Math.PI, rim = hoodRim(a2);
+          const nx = Math.sin(a2), nz = Math.cos(a2);
+          const neck = [nx * 0.062, topY + 0.01, nz * 0.056 + 4e-3];
+          return [lerp2(rim[0], neck[0], v3), lerp2(rim[1], neck[1], v3), lerp2(rim[2], neck[2], v3)];
         });
         for (const side of [-1, 1]) {
           if (pullover || workjacket) break;

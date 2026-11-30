@@ -80,7 +80,7 @@ LUM = np.array([.213, .715, .072], np.float32)
 # knit and the seams are only a few levels apart and disappear once the scene's
 # light multiplies them; lifted here to a charcoal that still reads black but
 # carries its own structure.
-CLOTH_TONE = np.array([35.0, 34.5, 38.0], np.float32)
+CLOTH_TONE = np.array([24.0, 23.5, 27.0], np.float32)
 CLOTH_GAIN = 2.0
 RIB_PITCH = .355       # cm: a 2x2 cotton rib
 RIB_SHADE = .22        # how much the ribs darken the albedo
@@ -240,10 +240,64 @@ def bilinear(img, xs, ys):
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
 
-def body_edge(img):
-    """How far the torso itself reaches from the centre, row by row."""
+def soften_blocks(img, sigma=1.5):
+    """Take out the shop screenshot's own JPEG blocks.
+
+    The flat lay is a 942-pixel screenshot, and the atlas is laid over it at
+    nearly four atlas pixels per photograph pixel: the screenshot's 8x8 blocks
+    survive as a faint checkerboard over the flat black, which the lift doubles.
+    A blur this small (a tenth of a millimetre on the garment) removes them and
+    leaves the seams, which are far stronger.
+    """
+    return cv2.GaussianBlur(img, (0, 0), sigma)
+
+
+def kill_specks(img, limit=70.0, keep=None):
+    """Paint over the backdrop that the sampler dragged onto the cloth.
+
+    The flat lay's garment is a rounded silhouette on a light backdrop, and the
+    atlas maps a rectangle of it: at the rounded corners of the hem, and beside
+    any fold wider than the mapping allows, a few pixels of that backdrop land on
+    the cloth. Against one flat black they are a row of white specks at the hem
+    on both panels, which the scene's light makes brighter still. They are
+    filled from their own neighbourhood; nothing the photograph actually shows
+    is this bright outside the chest badge.
+    """
+    l = luma(img)
+    bad = (l > limit).astype(np.uint8)
+    if keep is not None:
+        bad[keep] = 0
+    if not bad.any():
+        return img
+    bad = cv2.dilate(bad, np.ones((3, 3), np.uint8))
+    out = cv2.inpaint(np.clip(img, 0, 255).astype(np.uint8), bad, 3, cv2.INPAINT_TELEA)
+    return cv2.GaussianBlur(out.astype(np.float32), (3, 3), 0)
+
+
+def rolling_median(values, window):
+    """Median of each value's own window, so a one-row spike cannot survive."""
+    half = window // 2
+    padded = np.pad(values, half, mode='edge')
+    frames = np.lib.stride_tricks.sliding_window_view(padded, window)
+    return np.median(frames, axis=1).astype(np.float32)
+
+
+def body_edge(img, holes=()):
+    """How far the torso itself reaches from the centre, row by row.
+
+    A single highlight — the cream tape, the rib's own sheen, the chest badge,
+    a fold catching the studio light — used to be read as the edge for one row,
+    and the whole atlas then stepped sideways at that height: a hard horizontal
+    seam across the front and the back. The profile of a garment is smooth, so
+    the raw reading is taken through a median window (which drops those one-row
+    spikes) and then a wide blur, and no row can jump away from its neighbours.
+    `holes` marks bright things that are on the garment (the badge), not the
+    edge of it.
+    """
     l = luma(img)
     bright = l > 150
+    for x, y, w, h in holes:
+        bright[max(0, int(y - 2 * h)):int(y + 2 * h), int(x - w):int(x + w)] = False
     h, w = bright.shape
     edge = np.zeros(h, np.float32)
     cx = int(round(CX))
@@ -259,9 +313,8 @@ def body_edge(img):
             x -= 1
         left = cx - x
         edge[y] = max(0, min(left, right) - 8)
-    pad = 30
-    padded = np.pad(edge, pad, mode='edge')
-    return np.array([np.median(padded[i:i + 2 * pad + 1]) for i in range(h)])
+    edge = rolling_median(edge, 31)
+    return cv2.GaussianBlur(edge.reshape(-1, 1), (0, 0), 8).ravel()
 
 
 pieces = np.load(WORK / 'pieces.npz')
@@ -421,6 +474,12 @@ def bake_sleeve(front, back, tone, cream):
     # The tapes have to run truly straight: the row-to-row noise in the pattern's
     # own circumference would otherwise ripple them as they descend.
     per = cv2.GaussianBlur(per.reshape(-1, 1), (0, 0), 60).ravel()
+    # One circumference for the tapes. The atlas's u is arc length, so a tape a
+    # fixed distance from the outer fold sits at a fixed u — but only against
+    # the circumference of a section, and the sleeve's own folds change it row
+    # by row. Read per row, the three tapes wandered down the arm in a slow
+    # wave; held at one circumference, they descend dead straight.
+    tape_p = float(np.median(per)) * 100.0
     us = (np.arange(w) + .5) / w
     vs = (np.arange(h) + .5) / h
     left_f, _ = silhouette(front)
@@ -451,10 +510,14 @@ def bake_sleeve(front, back, tone, cream):
     u = np.arange(w) / w
     shade = np.ones((h, w), np.float32)
     for centre in STRIPES:
-        u0 = (centre - STRIPE_W / 2) / (per * 100)[:, None]
-        u1 = (centre + STRIPE_W / 2) / (per * 100)[:, None]
+        u0 = (centre - STRIPE_W / 2) / tape_p
+        u1 = (centre + STRIPE_W / 2) / tape_p
         band = np.clip((u[None, :] - u0) * w, 0, 1) - np.clip((u[None, :] - u1) * w, 0, 1)
-        band *= (vs[:, None] < STRIPE_STOP) * np.clip(vs[:, None] / .055, 0, 1)
+        band = np.repeat(band, h, axis=0)
+        # Full strength from the very first row: the cloth above the shoulder
+        # seam is worn up to the collar, and a fade there was what made the
+        # three tapes stop a hand's width below it.
+        band *= (vs[:, None] < STRIPE_STOP)
         shade = np.minimum(shade, 1.0 - band)
     # The flat lay's sleeve is polluted where the tapes were lifted out of it
     # (the inpaint drags the backdrop into the edge), so the sleeve is painted:
@@ -466,10 +529,10 @@ def bake_sleeve(front, back, tone, cream):
     # own shadow, which is what makes three flat stripes read as sewn-on tape.
     rel = np.zeros((h, w), np.float32)
     for centre in STRIPES:
-        u0 = (centre - STRIPE_W / 2) / (per * 100)[:, None]
-        u1 = (centre + STRIPE_W / 2) / (per * 100)[:, None]
+        u0 = (centre - STRIPE_W / 2) / tape_p
+        u1 = (centre + STRIPE_W / 2) / tape_p
         mid = (u0 + u1) / 2
-        inside = ((u[None, :] > u0) & (u[None, :] < u1)) * (vs[:, None] < STRIPE_STOP) * np.clip(vs[:, None] / .055, 0, 1)
+        inside = np.repeat(((u[None, :] > u0) & (u[None, :] < u1)).astype(np.float32), h, axis=0) * (vs[:, None] < STRIPE_STOP)
         rel += inside * np.tanh((u[None, :] - mid) * w * .22)
     return out, per, rel
 
@@ -519,6 +582,38 @@ def bake_zip():
     return img, height
 
 
+def paint_shoulder_tapes(body, us, vs, edge_cm, cream, start=.030, stop=.112):
+    """The three cream tapes begin on the shoulder, not on the sleeve.
+
+    IMG_2545: each tape starts at the neckline right beside the collar, crosses
+    the shoulder and only then runs down the arm. The sleeve's bake cannot carry
+    the crossing — that cloth is the body panel — so the same three bands are
+    painted here at the arc position the sleeve's own bake uses, a fixed
+    distance in from the side seam, and they meet the sleeve's tapes at the
+    armhole.
+    """
+    out = body.copy()
+    arc = us[None, :] * 4.0 * edge_cm[:, None]
+    right = 4.0 * edge_cm[:, None] - arc          # cm in from the right side seam
+    left = arc - 3.0 * edge_cm[:, None]           # cm out from the left one
+    dist = np.where(us[None, :] < .25, right, np.where(us[None, :] > .75, left, 9.9))
+    cover = np.zeros(dist.shape, np.float32)
+    for centre in STRIPES:
+        edge = np.clip((STRIPE_W / 2 - np.abs(dist - centre)) / .10, 0, 1)
+        cover = np.maximum(cover, edge)
+    # The tape stops where the sleeve's seam is sewn, and its own end is a cut
+    # edge: a short feather at each end. The top end stops on the shoulder's
+    # slope: run up to the atlas's first row and it lands on the neck's own ring,
+    # where it reads as a pale patch on the throat.
+    cover *= np.clip((stop - vs) / .012, 0, 1)[:, None]
+    cover *= np.clip((vs - start) / .022, 0, 1)[:, None]
+    if not cover.any():
+        return out
+    shade = np.clip(.86 + .10 * np.cos(np.clip(dist, 0, 6) * 3.4), .72, 1.0)
+    mix = cover[..., None]
+    return out * (1 - mix) + (cream[None, None, :] * shade[..., None]) * mix
+
+
 def badge_placement(us, vs, front_edge):
     """Where the chest badge sits and how big it is, in atlas UV."""
     x, y, w, h = BADGE
@@ -543,7 +638,7 @@ def composite_badge(img, u0, v0, du, dv):
     if xe <= xs or ye <= ys:
         return img, None
     sub = m[ys - y0:ye - y0, xs - x0:xe - x0][..., None]
-    cream = np.array([208, 202, 184], np.float32)
+    cream = np.array([236, 233, 222], np.float32)
     img[ys:ye, xs:xe] = img[ys:ye, xs:xe] * (1 - sub) + cream * sub
     height = np.zeros((h, w), np.float32)
     height[ys:ye, xs:xe] = m[ys - y0:ye - y0, xs - x0:xe - x0]
@@ -573,9 +668,10 @@ def main():
     cream = np.clip(cream * .90 + 16, 0, 255).astype(np.float32)
     print('cream', cream.round(1))
 
-    fe, be = body_edge(front_raw), body_edge(back_raw)
+    fe, be = body_edge(front_raw, holes=[BADGE]), body_edge(back_raw, holes=[BADGE])
     body, us, vs = bake_body(front_plain, back_plain, fe, be,
                              highpass(front_plain), highpass(back_plain))
+    body = soften_blocks(kill_specks(body))
 
     fibre = fibre_field(body.shape[:2])
     body = np.clip(body + fibre[..., None] * 3.6, 0, 255)
@@ -588,6 +684,9 @@ def main():
     body, rib = cloth_with_rib(body, arc, zone)
     rib_height = rib * zone * .55
 
+    # The tapes' crossing of the shoulder.
+    body = paint_shoulder_tapes(body, us, vs, edge_cm, cream)
+
     # The chest badge.
     u0, v0, du, dv = badge_placement(us, vs, fe)
     body, badge_h = composite_badge(body, u0, v0, du, dv)
@@ -596,7 +695,7 @@ def main():
         badge_h = np.zeros(body.shape[:2], np.float32)
     print('badge px', int(du * body.shape[1]), 'x', int(dv * body.shape[0]))
 
-    height = rib_height + badge_h * 1.6 + fibre * .55
+    height = rib_height + badge_h * .45 + fibre * .55
     Image.fromarray(np.clip(body, 0, 255).astype(np.uint8)).save(WORK / 'body.png')
     Image.fromarray(((surface_normal(body, height) * .5 + .5) * 255).astype(np.uint8)).save(WORK / 'normal-body.png')
     rough = roughness_map(body, extra=-.06 * badge_h + .015 * fibre)

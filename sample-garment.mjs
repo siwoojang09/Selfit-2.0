@@ -1,11 +1,11 @@
 // Panel dimensions are expressed in metres; the catalog records retail flat-lay measurements in centimetres.
 import * as T from './vendor/three.module.js';
-import {createGarmentContact} from './garment-contact.mjs?v=2026-11-30hood4';
-import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-11-30hood4';
-import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-11-30hood4';
-import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-11-30hood4';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-30hood4';
-import {pieceKey} from './photo-hoodie.mjs?v=2026-11-30hood4';
+import {createGarmentContact} from './garment-contact.mjs?v=2026-12-01hood5';
+import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-12-01hood5';
+import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-12-01hood5';
+import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-12-01hood5';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-01hood5';
+import {pieceKey} from './photo-hoodie.mjs?v=2026-12-01hood5';
 
 const tau=2*Math.PI;
 // Secondary motion is solved on short chains of bands: the bodice hem and each
@@ -479,53 +479,51 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       // back and the bottom edge is a rounded, slightly scalloped fold — the
       // crown of the hood — and not a cut plate.
       const hoodMouthX=.100, hoodMouthY=hoodNeckY+.011;
-      const hoodMouth=s=>{
-        const x=s*hoodMouthX,e=Math.abs(s);
-        const back=Math.sqrt(Math.max(0,1-(x/hoodMouthX)**2));
-        return [x,hoodMouthY-.040*Math.pow(e,1.6),.002-.060*back];
+      // --- the hood, standing as the flat lay shows it ----------------------
+      // IMG_2546: the mouth is a wide loop round the neck whose crown stands a
+      // hand's width above the shoulder line at the middle of the back and whose
+      // sides ride the shoulder seams; from that crown the outer cloth falls in
+      // two straight falls to a point on the shoulder blades, with the centre
+      // seam running from the crown to the point. Worn down, the front of that
+      // loop is what the garment shows behind the neck.
+      const hoodCrown=.095;        // the crown, above the neckline
+      const hoodPointDepth=.112;   // the point, below it
+      const hoodHalfWidth=.158;    // half the mouth across: some 31 cm of cloth
+      const hoodHalfDepth=.054;    // half the mouth front to back
+      const hoodRim=a=>{
+        const e=Math.abs(Math.sin(a));
+        // The ends of the mouth are sewn under the shoulder seam: they sit low
+        // enough and far enough back that the shoulder's own cloth covers them,
+        // instead of two horns floating beside the neck over the backdrop.
+        return [Math.sin(a)*hoodHalfWidth,
+          topY-.058+(hoodCrown+.058)*(1-Math.pow(e,1.7)),
+          Math.cos(a)*hoodHalfDepth-.014];
       };
-      const HOOD_ROLL=.930;          // where the crown turns under itself
-      const hoodCloth=(s,v)=>{
-        const e=Math.abs(s),m=hoodMouth(s);
-        // The cloth leaves the mouth at the width of the neck, spreads over the
-        // shoulder blades, and gathers again into the hanging crown.
-        const wide=smooth(v,.02,.34);
-        const half=lerp(hoodMouthX,.126,wide)*(1-.06*smooth(v,.86,1)*Math.pow(e,4));
-        const x=s*half;
-        const y=lerp(m[1],hoodNeckY-(.262-.026*e*e),Math.pow(v,.92))
-          +.0024*Math.sin(v*4.1+s*1.9)*smooth(v,.15,.75)/sy;
-        const back=hoodBack(x,y)[2];
-        // Its own bulk: the bag stands a couple of centimetres off the back in
-        // the middle of the fall. At the side edges it turns down onto the
-        // cloth over one centimetre, so the outline is an edge with a shadow
-        // in it rather than a surface that melts into the back.
-        const bulk=(.002+.026*smooth(v,.03,.42)+.008*smooth(v,.46,1))*(1-.94*smooth(e,.86,1));
-        // A hood is a whole sack of doubled fleece folded down: it does not lie
-        // as a sheet. Two slow folds across the fall and one down it, plus a
-        // shallow crinkle at the mouth where the cloth is gathered.
-        const fold=.0045*Math.sin(v*3.1+s*1.15+.5)*smooth(v,.16,.62)
-          +.0030*Math.sin(s*2.4-v*1.5)*smooth(v,.10,.95)
-          +.0016*Math.sin(v*8.5-e*1.4)*smooth(v,.04,.30);
-        return [x,y,back-Math.max(.0012,bulk+fold)];
-      };
-      // The crown of a worn-down hood is its own hem: the cloth is turned under
-      // and sewn, so the bottom of the bag is a roll, not a cut edge.
+      const hoodTipY=topY-hoodPointDepth;
+      const hoodTipZ=hoodBack(0,hoodTipY)[2]-.006;
       const hoodSurface=(s,v)=>{
-        if(v<=HOOD_ROLL)return hoodCloth(s,v);
-        const base=hoodCloth(s,HOOD_ROLL),e=Math.abs(s);
-        const phi=(v-HOOD_ROLL)/(1-HOOD_ROLL)*Math.PI;
-        const r=(.0135+.0045*Math.cos(phi))*(1-.80*Math.pow(e,4));
-        return [base[0],base[1]-r*Math.sin(phi),base[2]+r*(1-Math.cos(phi))];
+        const rim=hoodRim(Math.PI+s*Math.PI/2),t=clamp(v,0,1),e=Math.abs(s);
+        // The width falls straight to the point and both falls meet there, so
+        // the outline is a triangle rather than a plate with a rounded hem.
+        const fall=Math.pow(1-t,.94);
+        const x=rim[0]*fall+(rim[0]>=0?1:-1)*.006*smooth(t,.955,1);
+        const y=lerp(rim[1],hoodTipY,Math.pow(t,.90))
+          +.0020*Math.sin(t*3.2+s*1.6)*smooth(t,.10,.78)/sy;
+        // Doubled fleece carries its own body: the falls bow out a little in
+        // the middle of the back and settle onto the cloth along both edges.
+        const zc=lerp(rim[2],hoodTipZ,Math.pow(t,.86))
+          -.012*Math.sin(Math.PI*t)*(1-Math.pow(e,3));
+        const back=hoodBack(x,y)[2];
+        return [x,y,y<topY-.004?Math.min(zc,back-.003):zc];
       };
-      // The mouth is doubled cloth turned over: a soft roll standing behind the
-      // neck. It is the only part of the hood the front of the garment shows.
+      // The mouth is doubled cloth turned over: a roll round the loop, tapering
+      // away where the ends meet the shoulder seam.
       const hoodRoll=(s,v)=>{
-        const e=Math.abs(s),c=hoodMouth(s),phi=v*tau;
-        const x=c[0]/hoodMouthX,r=Math.sqrt(Math.max(0,1-x*x));
-        const wall=(.0105+.0035*Math.cos(phi))*(1-.86*Math.pow(e,6));
-        const centre=[c[0]+x*.0035,c[1]+.0105,c[2]-r*.0035];
-        return [centre[0]+x*wall,centre[1]+wall*Math.sin(phi),
-          centre[2]-r*wall];
+        const a=Math.PI+s*Math.PI/2,rim=hoodRim(a),phi=v*tau;
+        const nx=Math.sin(a),nz=Math.cos(a);
+        const wall=.0105*(.34+.66*Math.sqrt(Math.max(0,1-.72*Math.pow(Math.abs(s),2))));
+        return [rim[0]+nx*wall*Math.cos(phi),rim[1]+wall*Math.sin(phi),
+          rim[2]+nz*wall*Math.cos(phi)];
       };
       // A worn-down hood is a curtain of doubled fleece hung from the neckline:
       // its mouth edge is lowest at the middle of the back and rises to the
@@ -587,11 +585,16 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         const a=u*tau,c=Math.cos(a),back=(1-c)*.5;
         return [Math.sin(a)*lerp(.054,.081+.035*back,v),1.47*KY-.037*Math.max(c,0)**2-.132*back**2*v,Math.cos(a)*lerp(.048,.061+.05*back,v)-.020*back*v];
       });
-      // Through a pullover's neck the lining shows behind the neck; without it
-      // the gap between binding and body reads as the wearer's own mesh.
+      // Through the neck the hood's own lining shows: a funnel from the mouth's
+      // rim down to the neckline, closing the little window between the neck and
+      // the rim through which the wearer's backdrop used to show. It hangs from
+      // the pattern's own neckline — the frame height it used to hang from is the
+      // 178 cm reference, and on a shorter wearer it floated above the collar.
       panel(upper,rib,'Neck lining',4,48,(v,u)=>{
-        const a=u*tau,c=Math.cos(a);
-        return [Math.sin(a)*lerp(.0575,.056,v),1.463*KY-.030*Math.max(c,0)**2-.024*v,Math.cos(a)*lerp(.0495,.048,v)+.0030];
+        const a=Math.PI*.5+u*Math.PI,rim=hoodRim(a);
+        const nx=Math.sin(a),nz=Math.cos(a);
+        const neck=[nx*.062,topY+.010,nz*.056+.004];
+        return [lerp(rim[0],neck[0],v),lerp(rim[1],neck[1],v),lerp(rim[2],neck[2],v)];
       });
       for(const side of [-1,1]){
         if(pullover||workjacket) break;
