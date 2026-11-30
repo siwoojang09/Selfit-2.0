@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30hem';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30waist';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-27q';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30hem';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30waist';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -114,6 +114,90 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     return mix(seatEase[i],seatEase[i+1],f-i);
   };
 
+  // ---- waistband clearance ------------------------------------------------
+  // The tape section is one ellipse fitted to the scan, and on the flanks of the
+  // seat the scan's own surface stands a centimetre or more outside it. Cut to
+  // the tape alone, the top rows of the band end up behind the skin, and the
+  // wearer's waist shows through the cloth in little triangular tears either
+  // side of the fly. Where the scanned body can be read, the band is opened out
+  // to follow that surface with a couple of millimetres to spare; the fly, the
+  // pockets and the hem keep the tape exactly as before.
+  //
+  // The scan is read as its own corners, binned by angle and height, so the
+  // band's contour costs one pass over the body's vertices, not a ray per spoke.
+  const bandClear=(()=>{
+    const none=()=>0;
+    const mesh=body?.anatomy?.mesh, array=mesh?.geometry?.attributes?.position;
+    if(!array||!body.legs||body.legs.length<3)return none;
+    // The band is laid down in the rig's own space: every row above the fork
+    // carries the hip joints' offset from the pattern's nominal 0.93 m, so the
+    // section drawn at the top edge belongs 5 cm lower on the body than the drop
+    // it was cut from. The skin is read where the cloth hangs.
+    const frameY=(body.legs[0].a.y+body.legs[2].a.y)*.5-.93;
+    const frameX=(body.legs[0].a.x+body.legs[2].a.x)*.5;
+    const frameZ=(body.legs[0].a.z+body.legs[2].a.z)*.5;
+    const samples=64, heights=[.004,-.006,-.018,-.030,-.042];
+    // Corners of the scan inside the band's height, as (angle, radius) about the
+    // body's own axis, one bin per spoke.
+    const bins=samples, table=new Float32Array(bins*heights.length).fill(-1);
+    const yRef=waistY+frameY, yLo=yRef+heights[heights.length-1]-.012, yHi=yRef+heights[0]+.012;
+    for(let i=0;i<array.count;i++){
+      const y=array.getY(i);
+      if(y<yLo||y>yHi)continue;
+      const a=Math.atan2(array.getX(i)-frameX,array.getZ(i)-frameZ-S.bodyAt(y).cz);
+      const r=Math.hypot(array.getX(i)-frameX,array.getZ(i)-frameZ-S.bodyAt(y).cz);
+      const bin=((Math.round(a/tau*bins)%bins)+bins)%bins;
+      for(let h=0;h<heights.length;h++){
+        if(Math.abs(y-(yRef+heights[h]))>.014)continue;
+        const k=h*bins+bin;
+        if(r>table[k])table[k]=r;
+      }
+    }
+    let measured=0;
+    const need=new Float32Array(samples), seen=new Uint8Array(samples);
+    for(let j=0;j<samples;j++){
+      const a=tau*j/samples, bin=((Math.round(a/tau*bins)%bins)+bins)%bins;
+      let worst=0, found=false;
+      for(let h=0;h<heights.length;h++){
+        const r=table[h*bins+bin];
+        if(r<0)continue;
+        const dy=heights[h], y=waistY+dy, d=Math.max(0,-dy), tape=w.radialAt(y,a);
+        // The arms hang against the hips; they are not the band's business.
+        if(r-tape>.06)continue;
+        // The section is cut from a three-point vertical read of the tape, not
+        // the bare radius, and the band must be compared with what is drawn.
+        const bodyR=(w.radialAt(y-.009,a)+2*tape+w.radialAt(y+.009,a))*.25;
+        const cloth=bodyR+easeAt(d)*easeWeight(a)+(photo?.0045*smooth(.06,0,d):0);
+        worst=Math.max(worst,r-cloth);found=true;
+      }
+      if(found){need[j]=worst;seen[j]=1;measured++;}
+    }
+    if(!measured)return none;
+    // A spoke with nothing on it takes its neighbours' number, and the row is
+    // smoothed around the body so the band cannot step column by column.
+    for(let j=0;j<samples;j++)if(!seen[j])for(let step=1;step<samples;step++){
+      const left=(j-step+samples)%samples, right=(j+step)%samples;
+      if(seen[left]){need[j]=need[left];break;}
+      if(seen[right]){need[j]=need[right];break;}
+    }
+    const scratch=new Float32Array(samples);
+    // The cloth is one smooth ring, so it has to clear the proudest corner near
+    // a spoke, not only the one it happens to pass through.
+    const widen=new Float32Array(samples);
+    for(let j=0;j<samples;j++)widen[j]=Math.max(need[(j+samples-1)%samples],need[j],need[(j+1)%samples]);
+    need.set(widen);
+    for(let j=0;j<samples;j++)scratch[j]=(need[(j+samples-1)%samples]+2*need[j]+need[(j+1)%samples])*.25;
+    need.set(scratch);
+    const open=need.map(v=>clamp(v+.0028,0,.030));
+    return a=>{
+      const f=(((a/tau)%1)+1)%1*samples, i=Math.floor(f)%samples, j=(i+1)%samples;
+      return mix(open[i],open[j],f-Math.floor(f));
+    };
+  })();
+  // The opening-out is spent over the band's own height and gone below it, so
+  // the pockets and the seat keep the section they had.
+  const bandFall=d=>1-smooth(.012,.088,d);
+
   // ---- leg profile --------------------------------------------------------
   // The leg holds its full circumference past the knee before closing to the
   // hem: the barrel drape of the reference, not a straight cone.
@@ -173,7 +257,8 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     // itself has to clear the wearer's stomach, or the body shows through the
     // top edge in patches. A few extra millimetres at the waist, tapering out
     // below it, keeps the fabric in front of the skin.
-    const seatR=bodyR+easeAt(d)*easeWeight(a)+folds+skirt+(photo?.0045*smooth(.06,0,d):0);
+    const seatR=bodyR+easeAt(d)*easeWeight(a)+folds+skirt+(photo?.0045*smooth(.06,0,d):0)
+      +bandClear(a)*bandFall(d);
     const sx=seatR*Math.sin(a), sz=seatCz+seatR*Math.cos(a);
     const g=legGeom(d);
     const lx=g.cx+g.rx*Math.sin(a), lz=g.cz+g.rz*Math.cos(a);
