@@ -490,7 +490,7 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         // The cloth leaves the mouth at the width of the neck, spreads over the
         // shoulder blades, and gathers again into the hanging crown.
         const wide=smooth(v,.02,.34);
-        const half=lerp(hoodMouthX,.143,wide)*(1-.05*smooth(v,.86,1)*Math.pow(e,4));
+        const half=lerp(hoodMouthX,.126,wide)*(1-.06*smooth(v,.86,1)*Math.pow(e,4));
         const x=s*half;
         const y=lerp(m[1],hoodNeckY-(.262-.026*e*e),Math.pow(v,.92))
           +.0024*Math.sin(v*4.1+s*1.9)*smooth(v,.15,.75)/sy;
@@ -499,7 +499,7 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         // the middle of the fall. At the side edges it turns down onto the
         // cloth over one centimetre, so the outline is an edge with a shadow
         // in it rather than a surface that melts into the back.
-        const bulk=(.002+.026*smooth(v,.03,.42)+.008*smooth(v,.46,1))*(1-.80*smooth(e,.90,1));
+        const bulk=(.002+.026*smooth(v,.03,.42)+.008*smooth(v,.46,1))*(1-.94*smooth(e,.86,1));
         // A hood is a whole sack of doubled fleece folded down: it does not lie
         // as a sheet. Two slow folds across the fall and one down it, plus a
         // shallow crinkle at the mouth where the cloth is gathered.
