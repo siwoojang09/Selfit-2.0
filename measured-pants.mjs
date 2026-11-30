@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29walk';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30hem';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-27q';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-29cuff';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30hem';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -74,8 +74,10 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   const web=photo?.0012:.0024;                  // half the fold left between the two legs
   const legLength=cutLength-forkDrop;
   const cuffWeight=d=>smooth(cutLength-.14,cutLength,d);
-  // The photo provides the stitches. A small raised fold gives them a profile.
-  const cuffLift=d=>.0018*smooth(cutLength-.025,cutLength-.010,d);
+  // The photo provides the stitches. A small raised fold gives them a profile,
+  // and the last centimetre turns in under itself the way a folded hem does: a
+  // cut edge left standing on the silhouette reads as a torn one.
+  const cuffLift=d=>.0016*smooth(cutLength-.026,cutLength-.015,d)-.0042*smooth(cutLength-.012,cutLength,d);
 
   // ---- tape ---------------------------------------------------------------
   // A waistband stands off the skin by its own bulk even where the tape equals
@@ -516,7 +518,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       parts.push(shell);
       parts.push(Object.assign(emit(4,columns,(v,u)=>[.006+v*.022,tau*u,-.0026-.0022*v],-1,true),{layer:'lining'}));
       parts.push(Object.assign(emit(3,columns,(v,u)=>usePanel
-        ?[cutLength-v*.018,tau*u,mix(cuffLift(cutLength),-.004,smooth(0,.5,v))]
+        ?[cutLength-v*.018,tau*u,mix(cuffLift(cutLength),-.0065,smooth(0,.5,v))]
         :[cutLength-.005-v*.013,tau*u,-.0022-.0018*v],-1,true),{layer:'lining'}));
     }
 
@@ -613,7 +615,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     }
     // Bind UVs now, before a photograph can replace the display texture coordinates.
     const compact=globalThis.matchMedia?.('(max-width: 760px)').matches;
-    const cageRows=compact?9:11,cageCols=compact?10:12,start=forkDrop/cutLength;
+    const cageRows=compact?10:12,cageCols=compact?14:16,start=forkDrop/cutLength;
     const cageRest=new Float64Array(cageRows*cageCols*3);
     const cageFrame=new Uint8Array(cageRows*cageCols);
     const cageCuff=usePanel?new Float32Array(cageFrame.length):undefined;
@@ -639,17 +641,124 @@ export function makeMeasuredPants(T,group,body,mat,opts){
         piece.bindX[k]=u%1;piece.bindY[k]=v-row;
         if(usePanel)piece.foldResponse[k]=1-.68*cuffWeight(drop*cutLength);
       }
+      // The cuff is a folded band of double cloth: it keeps one clean line
+      // where the rest of the leg can ripple. The rendered ring is bound to its
+      // own columns here, so the edge can be smoothed against itself after the
+      // solver has placed it — the fold keeps its whole shape and loses only
+      // the centimetre-scale scallops a coarse cage and a shoe's outline leave
+      // on it.
+      if(usePanel){
+        const cuffs=[];
+        const rows=new Map();
+        for(let k=0;k<n;k++){
+          const d=(1-uv[2*k+1])*cutLength;
+          if(d<cutLength-.055)continue;
+          const key=Math.round(d/.0045),col=Math.round(((uv[2*k]%1+1)%1)*columns)%columns;
+          if(!rows.has(key))rows.set(key,new Int16Array(columns).fill(-1));
+          rows.get(key)[col]=k;
+        }
+        for(const [key,index] of rows)
+          cuffs.push({index,weight:.9*smooth(cutLength-.048,cutLength-.004,key*.0045)});
+        piece.cuffs=cuffs;
+      }
     }
     const cage={rest:cageRest,frames:cageFrame,goal:cageRest.slice(),offset:new Float64Array(cageRest.length),
-      model:makePanel(cageRest,cageRows,cageCols,true,1,cageCuff),cols:cageCols,contact:legContact(body.legs,i,shoes)};
+      model:makePanel(cageRest,cageRows,cageCols,true,1,cageCuff),cols:cageCols,rows:cageRows,
+      contact:legContact(body.legs,i,shoes),
+      // Where the footwear's upper surface is at this point, in the garment's
+      // own space, so the cuff can be set down on it after it is levelled.
+      support:(array,q)=>{
+        let top=-Infinity;
+        for(const shoe of shoes){const y=shoe.topAt(array,q);if(y>top)top=y;}
+        return top;
+      }};
     const probeIndex=[];
     for(let v=0;v<shell.row.length;v++)if(shell.row[v]<=6&&v%6===0)probeIndex.push(v);
     return {side,i,pieces,frames,solver,target,cage,ripple:new Float32Array(frames.length),shell,probeIndex};
   });
 
   let time=0,hem=0,peak=0,creaseAmp=0,kneeBend=0,hemSpeed=0,kneeDisplacement=0;
+  // A folded, stitched hem is a band of double cloth, and on a heavy denim it
+  // keeps its shape: the opening stays round and the edge stays level while the
+  // leg above it swings. Left to the solver alone, a stiff ring caught on the
+  // toe of a shoe levers itself up and inwards like a hoop on a finger, so one
+  // contact point lifts half the cuff and the hem leaves the trouser as a
+  // slanted, scalloped curtain. The bottom two cages are therefore held to the
+  // pattern's own ring (the fitted section, which is a circle) in plan, allowed
+  // only a slight tilt in height, and then set back down on the shoe. Nothing
+  // above the cuff is touched.
+  function settleCuffRing(cage){
+    const {cols,rows,goal}=cage,pos=cage.model.position;
+    for(const [row,grip] of [[rows-1,.82],[rows-2,.34]]){
+      let meanPos=0,meanGoal=0;
+      for(let c=0;c<cols;c++){
+        meanPos+=pos[(row*cols+c)*3+1];
+        meanGoal+=goal[(row*cols+c)*3+1];
+      }
+      meanPos/=cols;meanGoal/=cols;
+      const y=new Float64Array(cols);
+      for(let c=0;c<cols;c++)y[c]=pos[(row*cols+c)*3+1];
+      const smoothY=new Float64Array(cols);
+      for(let pass=0;pass<2;pass++){
+        for(let c=0;c<cols;c++)smoothY[c]=(y[(c+cols-1)%cols]+2*y[c]+y[(c+1)%cols])*.25;
+        y.set(smoothY);
+      }
+      for(let c=0;c<cols;c++){
+        const q=(row*cols+c)*3;
+        pos[q]+=(goal[q]-pos[q])*grip;
+        pos[q+2]+=(goal[q+2]-pos[q+2])*grip;
+        const level=meanPos+(goal[q+1]-meanGoal)*.45;
+        pos[q+1]+=(level-pos[q+1])*grip;
+      }
+    }
+    // The shoe still owns the space under the cloth: whatever the levelling put
+    // inside it is set back on the surface, column by column.
+    for(const row of [rows-1,rows-2]){
+      for(let c=0;c<cols;c++){
+        const q=(row*cols+c)*3;
+        const top=cage.support(pos,q);
+        if(Number.isFinite(top)&&pos[q+1]<top)pos[q+1]=top;
+      }
+    }
+    // The held band carries no momentum of its own. Without this the solver's
+    // last step and the ring correction chase each other every frame and the
+    // hem trembles instead of hanging.
+    const velocity=cage.model.velocity;
+    for(const row of [rows-1,rows-2])
+      for(let c=0;c<cols;c++){
+        const q=(row*cols+c)*3;
+        velocity[q]=velocity[q+1]=velocity[q+2]=0;
+      }
+  }
 
   let lastProfile,profile;
+  // One pass of a wide, circular kernel over the cuff's own row: a folded hem
+  // keeps a straight, even edge, so the small wave the cage and the shoe leave
+  // on it is taken out while the leg above stays exactly as it simulated.
+  const cuffScratch=new Float32Array(columns*3);
+  function smoothCuffBand(piece,arr){
+    const kernel=[1,2,3,4,3,2,1];
+    for(const {index,weight} of piece.cuffs){
+      if(weight<=0)continue;
+      for(let c=0;c<columns;c++){
+        let sx=0,sy=0,sz=0,total=0;
+        for(let j=-3;j<=3;j++){
+          const k=index[(c+j+columns)%columns];
+          if(k<0)continue;
+          const w=kernel[j+3];
+          sx+=arr[k*3]*w;sy+=arr[k*3+1]*w;sz+=arr[k*3+2]*w;total+=w;
+        }
+        if(!total)continue;
+        cuffScratch[c*3]=sx/total;cuffScratch[c*3+1]=sy/total;cuffScratch[c*3+2]=sz/total;
+      }
+      for(let c=0;c<columns;c++){
+        const k=index[c];
+        if(k<0)continue;
+        for(let axis=0;axis<3;axis++)
+          arr[k*3+axis]+=(cuffScratch[c*3+axis]-arr[k*3+axis])*weight;
+      }
+    }
+  }
   function pose(phase,opt,dt,display=true){
     for(const shoe of shoes)shoe.update();
     if(usePanel && (!profile||lastProfile!==opt.denimPreset)){
@@ -692,6 +801,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
         }
         if(live){
           cage.model.step(step,cage.goal,profile,{wind,direction,gravity,turbulence,clock:time},cage.contact);
+          settleCuffRing(cage);
           for(let q=0;q<cage.offset.length;q+=3){
             for(let axis=0;axis<3;axis++)cage.offset[q+axis]=cage.model.position[q+axis]-cage.goal[q+axis];
             const shift=Math.hypot(cage.offset[q],cage.offset[q+1],cage.offset[q+2]);
@@ -776,6 +886,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
             }
           }
         }
+        if(piece.cuffs)smoothCuffBand(piece,arr);
         for(const shoe of shoes)shoe.projectFaces(mesh.geometry);
         attr.needsUpdate=true;mesh.geometry.computeVertexNormals();
         // The ring closes on a duplicated column; without this the seam line

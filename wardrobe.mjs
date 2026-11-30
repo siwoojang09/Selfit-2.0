@@ -1,8 +1,8 @@
 import {markTrousers} from './clothing-layers.mjs';
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-29walk';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30hem';
 // All garment dimensions and solver distances are in metres.
 import { makeSkirt } from './cloth.mjs?v=2026-11-27q';
-import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-29cuff';
+import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-30hem';
 import { makeAssetPants } from './asset-pants.mjs?v=2026-11-29wide2';
 import { getAvatarFit, bodyWidth } from './fit-body-sections.mjs?v=2026-11-27q';
 
@@ -347,7 +347,18 @@ function applyPhotoAsset(garment,asset){
       document.documentElement.dataset.denim='verts '+i+' '+part?.count+'/'+(piece.rest.length/3);
       return;
     }
-    piece.mesh.geometry=part.geometry.clone();
+    const geometry=part.geometry.clone();
+    // The atlas is baked from the flat lays, and its first and last rows are a
+    // stretched copy of the garment's outline: the white background above the
+    // waistband and the smear under the hem. Worn, those rows sit exactly on the
+    // two edges of the jean, where they read as a ribbed band and a row of teeth.
+    // A percent of the height is enough to step inside the photograph.
+    if(part.material?.map){
+      const uv=geometry.attributes.uv.array;
+      for(let k=1;k<uv.length;k+=2)uv[k]=.0105+uv[k]*.979;
+      geometry.attributes.uv.needsUpdate=true;
+    }
+    piece.mesh.geometry=geometry;
     piece.mesh.material=part.material;
     worn++;
   });

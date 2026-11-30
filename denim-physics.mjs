@@ -26,8 +26,9 @@ export function makePanel(rest, rows, cols, closed=true, pinnedRows=1, cuffWeigh
   const previousTarget=cuffWeights && rest.slice();
   const add=(a,b,type)=>{
     const cuff=Math.max(cuffWeights?.[a]||0,cuffWeights?.[b]||0);
-    // The folded, stitched edge resists buckling and twisting across yarns.
-    const compliance=1-cuff*(type==='bend'?.84:type==='shear'?.55:0);
+    // The folded, stitched edge resists buckling and twisting across yarns, and
+    // the band itself holds its circumference the way double cloth does.
+    const compliance=1-cuff*(type==='bend'?.86:type==='shear'?.58:type==='weft'?.30:0);
     edges.push({a,b,type,length:span(rest,3*a,3*b),compliance,lambda:0});
   };
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){

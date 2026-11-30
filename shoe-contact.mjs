@@ -1,7 +1,7 @@
 // Upper envelope of the rendered sole, upper and laces in foot-local metres.
 // Rasterize only once; during gait the map follows the ankle's full transform.
 const maps=new WeakMap();
-const cell=.004, margin=.006;
+const cell=.004, margin=.0045, skirt=.55;
 function shoeMap(T,foot){
   if(maps.has(foot))return maps.get(foot);
   foot.updateWorldMatrix(true,true);
@@ -23,14 +23,48 @@ function shoeMap(T,foot){
   const padding=10;
   const x0=bounds.min.x-padding*cell,z0=bounds.min.z-padding*cell;
   const width=Math.ceil((bounds.max.x-x0)/cell)+padding+1,height=Math.ceil((bounds.max.z-z0)/cell)+padding+1;
-  const heights=new Float32Array(width*height).fill(bounds.min.y-margin);
+  const floor=bounds.min.y-margin;
+  const heights=new Float32Array(width*height).fill(floor);
+  // Each cell reads the height of the nearest point on each facet's own
+  // (x,z) footprint, so the envelope is the surface itself rather than the
+  // bounding box of every triangle. Filling a whole box to the facet's highest
+  // corner raises the cloth in blocks, and a hanging cuff picks those blocks up
+  // as a staircase: the hem turns into a saw edge exactly where it rests on the
+  // shoe. Evaluating the facet at the cell centre costs one interpolate per
+  // cell and keeps the support the cloth follows smooth.
+  const closest=(ax,az,ay,bx,bz,by,px,pz)=>{ // distance² and height on segment ab
+    const dx=bx-ax,dz=bz-az,dd=dx*dx+dz*dz||1e-9;
+    const t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/dd));
+    const qx=ax+dx*t,qz=az+dz*t;
+    return [(px-qx)*(px-qx)+(pz-qz)*(pz-qz),ay+(by-ay)*t];
+  };
+  const inside=1.35*cell;   // facets reach just past their outline, closing seams
   for(const [a,b,c] of triangles){
-    const minX=Math.floor((Math.min(a.x,b.x,c.x)-x0)/cell)-1,maxX=Math.ceil((Math.max(a.x,b.x,c.x)-x0)/cell)+1;
-    const minZ=Math.floor((Math.min(a.z,b.z,c.z)-z0)/cell)-1,maxZ=Math.ceil((Math.max(a.z,b.z,c.z)-z0)/cell)+1;
-    const top=Math.max(a.y,b.y,c.y)+margin;
+    const minX=Math.max(0,Math.floor((Math.min(a.x,b.x,c.x)-x0)/cell)-1);
+    const maxX=Math.min(width-1,Math.ceil((Math.max(a.x,b.x,c.x)-x0)/cell)+1);
+    const minZ=Math.max(0,Math.floor((Math.min(a.z,b.z,c.z)-z0)/cell)-1);
+    const maxZ=Math.min(height-1,Math.ceil((Math.max(a.z,b.z,c.z)-z0)/cell)+1);
+    const v0x=b.x-a.x,v0z=b.z-a.z,v1x=c.x-a.x,v1z=c.z-a.z;
+    const denom=v0x*v1z-v1x*v0z;
+    const d00=v0x*v0x+v0z*v0z,d01=v0x*v1x+v0z*v1z,d11=v1x*v1x+v1z*v1z;
     for(let j=minZ;j<=maxZ;j++)for(let i=minX;i<=maxX;i++){
+      const px=x0+(i+.5)*cell,pz=z0+(j+.5)*cell;
+      let h=-Infinity;
+      if(Math.abs(denom)>1e-9){
+        const v2x=px-a.x,v2z=pz-a.z,d20=v2x*v0x+v2z*v0z,d21=v2x*v1x+v2z*v1z;
+        const v=(d11*d20-d01*d21)/denom,w=(d00*d21-d01*d20)/denom;
+        if(v>=0&&w>=0&&v+w<=1)h=a.y+v*(b.y-a.y)+w*(c.y-a.y);
+      }
+      if(h===-Infinity){
+        let best=Infinity;
+        for(const [p,q] of [[a,b],[b,c],[c,a]]){
+          const [d2,y]=closest(p.x,p.z,p.y,q.x,q.z,q.y,px,pz);
+          if(d2<best){best=d2;h=y;}
+        }
+        if(best>(inside*inside))continue;
+      }
       const k=j*width+i;
-      heights[k]=Math.max(heights[k],top);
+      if(h+margin>heights[k])heights[k]=h+margin;
     }
   }
   for(const direction of [1,-1]){
@@ -40,15 +74,23 @@ function shoeMap(T,foot){
         heights[k]=Math.max(heights[k],heights[k-direction]-2*cell,heights[k-direction*width]-2*cell);
       }
   }
-  const map={x0,z0,width,height,heights};
+  const map={x0,z0,width,height,heights,floor};
   maps.set(foot,map);return map;
+}
+// Bilinear read of the envelope: the same sample serves both the particle
+// projection and the finished mesh, so a resting cuff and the faces around it
+// agree on where the shoe is.
+function sample(map,point){
+  const u=(point.x-map.x0)/cell,v=(point.z-map.z0)/cell;
+  if(u<0||v<0||u>=map.width-1||v>=map.height-1)return -Infinity;
+  const x=Math.floor(u),z=Math.floor(v),i=z*map.width+x,a=u-x,b=v-z,h=map.heights;
+  return (h[i]*(1-a)+h[i+1]*a)*(1-b)+(h[i+map.width]*(1-a)+h[i+map.width+1]*a)*b;
 }
 export function shoeContacts(T,body,garment){
   const point=new T.Vector3();
   return (body.parts?.limbs??[]).map(({ankle})=>{
     const foot=ankle.children[0],map=shoeMap(T,foot);
     const local=new T.Matrix4(),world=new T.Matrix4();
-    const scratch=new WeakMap();
     let maxY=0;
     return {
       update(){
@@ -63,51 +105,32 @@ export function shoeContacts(T,body,garment){
       projectParticle(array,q){
         if(array[q+1]>maxY)return false;
         point.fromArray(array,q).applyMatrix4(local);
-        const u=(point.x-map.x0)/cell,v=(point.z-map.z0)/cell;
-        if(u<0||v<0||u>=map.width-1||v>=map.height-1)return false;
-        const x=Math.floor(u),z=Math.floor(v),i=z*map.width+x;
-        const a=u-x,b=v-z,h=map.heights;
-        const top=(h[i]*(1-a)+h[i+1]*a)*(1-b)+(h[i+map.width]*(1-a)+h[i+map.width+1]*a)*b;
-        if(point.y>=top)return false;
+        const top=sample(map,point);
+        if(!Number.isFinite(top)||point.y>=top)return false;
         point.y=top;point.applyMatrix4(world).toArray(array,q);
         return true;
       },
+      // The envelope's height at this garment-space point, in garment space, so
+      // the cuff can ask where the shoe is before it decides where to hang.
+      topAt(array,q){
+        point.fromArray(array,q).applyMatrix4(local);
+        const top=sample(map,point);
+        if(!Number.isFinite(top)||top<=map.floor+.001)return -Infinity;
+        point.y=top;point.applyMatrix4(world);
+        return point.y;
+      },
+      // Faces are lifted by the envelope read at their own vertices. A triangle
+      // lifted to the highest cell it covers overshoots by up to a cell and a
+      // half, and neighbouring triangles disagree: on the cuff that reads as the
+      // saw-tooth hem. Sampling per vertex keeps the lifted surface continuous.
       projectFaces(geometry){
         const positions=geometry.attributes.position,array=positions.array,indices=geometry.index.array;
-        let cache=scratch.get(geometry);
-        if(!cache){
-          cache={xyz:new Float32Array(array.length),lift:new Float32Array(positions.count)};
-          scratch.set(geometry,cache);
-        }
-        const {xyz,lift}=cache;
-        lift.fill(0);
         for(let i=0;i<array.length;i+=3){
-          // Only faces reaching the footwear need a local height query.
-          if(array[i+1]>maxY+.20){xyz[i+1]=Infinity;continue;}
-          point.fromArray(array,i).applyMatrix4(local).toArray(xyz,i);
-        }
-        for(let i=0;i<indices.length;i+=3){
-          const a=3*indices[i],b=3*indices[i+1],c=3*indices[i+2];
-          if(Math.min(array[a+1],array[b+1],array[c+1])>maxY)continue;
-          if(!Number.isFinite(xyz[a+1]+xyz[b+1]+xyz[c+1])){
-            for(const q of [a,b,c])point.fromArray(array,q).applyMatrix4(local).toArray(xyz,q);
-          }
-          const xMin=Math.max(0,Math.floor((Math.min(xyz[a],xyz[b],xyz[c])-map.x0)/cell));
-          const xMax=Math.min(map.width-1,Math.ceil((Math.max(xyz[a],xyz[b],xyz[c])-map.x0)/cell));
-          const zMin=Math.max(0,Math.floor((Math.min(xyz[a+2],xyz[b+2],xyz[c+2])-map.z0)/cell));
-          const zMax=Math.min(map.height-1,Math.ceil((Math.max(xyz[a+2],xyz[b+2],xyz[c+2])-map.z0)/cell));
-          if(xMax<xMin||zMax<zMin)continue;
-          let top=-Infinity;
-          for(let z=zMin;z<=zMax;z++)for(let x=xMin;x<=xMax;x++)top=Math.max(top,map.heights[z*map.width+x]);
-          for(let j=0;j<3;j++){
-            const v=indices[i+j];
-            lift[v]=Math.max(lift[v],top-xyz[v*3+1]);
-          }
-        }
-        // Accumulate before moving shared vertices so the result is independent
-        // of triangle order. Raising along local Y preserves the face footprint.
-        for(let v=0;v<lift.length;v++)if(lift[v]>0){
-          point.fromArray(xyz,v*3);point.y+=lift[v];point.applyMatrix4(world).toArray(array,v*3);
+          if(array[i+1]>maxY){continue;}
+          point.fromArray(array,i).applyMatrix4(local);
+          const top=sample(map,point);
+          if(!Number.isFinite(top)||point.y>=top)continue;
+          point.y=top;point.applyMatrix4(world).toArray(array,i);
         }
       }
     };
