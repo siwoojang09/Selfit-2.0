@@ -982,13 +982,17 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       // hung from the body's own shoulder edge instead of the joint inside it,
       // so it falls down the side of the cloth rather than through it.
       const armhole=workjacket&&pattern?pattern.point(.115,Math.PI/2):null;
-      const dropX=armhole?clamp(Math.abs(armhole[0])-.18,0,.14):0;
+      // A dropped-shoulder seam sits outside the body's own shoulder edge, so
+      // the sleeve hangs from the shoulder point instead of from under it: with
+      // the joint left where the rig has it, the body's shoulder shelf hangs
+      // over the top of the sleeve and reads as a flap.
+      const dropX=armhole?clamp(Math.abs(armhole[0])-.18,0,.14):fit?.016:0;
       // A work jacket's sleeve is roomy but not a cape: the chest allowance must not
       // also inflate the arm, or the shoulder becomes a wing.
       // The sleeve's top row is the cloth that wraps over the shoulder: it has to
       // sit just under the body's own shoulder line, not a hand above it, or the
       // cap reads as a shoulder pad.
-      const mount=group(joint),cap=armhole?armhole[1]-anatomy.base.shoulderY-.030-sleeveHang:puffer?-.050:fit?shoulderRise*.34+.004:(long?.014:.017),
+      const mount=group(joint),cap=armhole?armhole[1]-anatomy.base.shoulderY-.030-sleeveHang:puffer?-.050:fit?shoulderRise*.10+.002:(long?.014:.017),
         loose=workjacket?clamp(chest/60,.95,1.08):clamp(chest/58,.84,1.12);
       if(dropX)mount.position.x=sign*dropX;
       if(fit)mount.scale.set(1/torso.scale.x,1,1/torso.scale.z);
@@ -1011,7 +1015,7 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         // a ring. The old table stepped up again in the forearm (a 6 mm bump a
         // hand's width above the cuff), and the light laid that step across the
         // arm as a hard band.
-        [[0,.018,.020],[.012,.032,.035],[.030,.044,.047],[.070,.052,.055],
+        [[0,.026,.029],[.014,.038,.042],[.032,.046,.050],[.070,.052,.055],
         [.14,.057,.061],[.26,.055,.059],[.40,.051,.055],[.54,.048,.052],
         [.68,.046,.049],[.80,.044,.047],[.89,.042,.044],[.908,.038,.040],
         [.92,.034,.036],[1,.032,.034]];

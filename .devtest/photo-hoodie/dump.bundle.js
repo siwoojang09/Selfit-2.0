@@ -15387,8 +15387,8 @@
         };
         const { shoulder: joint, elbow } = arms[armIndex], sign = armIndex === 0 ? -1 : 1;
         const armhole = workjacket && pattern ? pattern.point(0.115, Math.PI / 2) : null;
-        const dropX = armhole ? clamp5(Math.abs(armhole[0]) - 0.18, 0, 0.14) : 0;
-        const mount = group(joint), cap = armhole ? armhole[1] - anatomy.base.shoulderY - 0.03 - sleeveHang : puffer ? -0.05 : fit ? shoulderRise * 0.34 + 4e-3 : long ? 0.014 : 0.017, loose = workjacket ? clamp5(chest / 60, 0.95, 1.08) : clamp5(chest / 58, 0.84, 1.12);
+        const dropX = armhole ? clamp5(Math.abs(armhole[0]) - 0.18, 0, 0.14) : fit ? 0.016 : 0;
+        const mount = group(joint), cap = armhole ? armhole[1] - anatomy.base.shoulderY - 0.03 - sleeveHang : puffer ? -0.05 : fit ? shoulderRise * 0.1 + 2e-3 : long ? 0.014 : 0.017, loose = workjacket ? clamp5(chest / 60, 0.95, 1.08) : clamp5(chest / 58, 0.84, 1.12);
         if (dropX) mount.position.x = sign * dropX;
         if (fit) mount.scale.set(1 / torso.scale.x, 1, 1 / torso.scale.z);
         const hand = long && type !== "shirt" ? handGuide(body.anatomy?.handPoints?.[armIndex], joint, mount) : null;
@@ -15416,9 +15416,9 @@
           // hand's width above the cuff), and the light laid that step across the
           // arm as a hard band.
           [
-            [0, 0.018, 0.02],
-            [0.012, 0.032, 0.035],
-            [0.03, 0.044, 0.047],
+            [0, 0.026, 0.029],
+            [0.014, 0.038, 0.042],
+            [0.032, 0.046, 0.05],
             [0.07, 0.052, 0.055],
             [0.14, 0.057, 0.061],
             [0.26, 0.055, 0.059],
