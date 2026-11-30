@@ -1,10 +1,10 @@
 import {markTrousers} from './clothing-layers.mjs';
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30hood3';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30hood4';
 // All garment dimensions and solver distances are in metres.
-import { makeSkirt } from './cloth.mjs?v=2026-11-30hood3';
-import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-30hood3';
+import { makeSkirt } from './cloth.mjs?v=2026-11-30hood4';
+import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-30hood4';
 import { makeAssetPants } from './asset-pants.mjs?v=2026-11-29wide2';
-import { getAvatarFit, bodyWidth } from './fit-body-sections.mjs?v=2026-11-30hood3';
+import { getAvatarFit, bodyWidth } from './fit-body-sections.mjs?v=2026-11-30hood4';
 
 const TAU = 2 * Math.PI;
 const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));

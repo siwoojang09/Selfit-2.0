@@ -13,7 +13,7 @@
 // body.
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
-const ASSET_VERSION = '2026-11-30hood3';
+const ASSET_VERSION = '2026-11-30hood4';
 const pending = new Map();
 const ready = new Map();
 
