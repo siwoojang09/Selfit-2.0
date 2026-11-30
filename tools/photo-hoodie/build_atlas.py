@@ -514,7 +514,7 @@ def bake_zip():
         dx = np.abs(xn - side * .40) / .48
         d = np.sqrt(np.maximum(dx, 0) ** 2 + np.maximum(dy, 0) ** 2)
         tooth = np.clip(1 - d, 0, 1) ** .75
-        img = img * (1 - tooth[..., None]) + np.array([196, 198, 200], np.float32) * tooth[..., None]
+        img = img * (1 - tooth[..., None]) + np.array([172, 174, 176], np.float32) * tooth[..., None]
         height = np.maximum(height, tooth)
     return img, height
 

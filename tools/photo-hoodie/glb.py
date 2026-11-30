@@ -271,7 +271,7 @@ def build():
         'body': photo_material('kc9315 cotton photo', 'body', .62),
         'sleeve': photo_material('kc9315 sleeve photo', 'sleeve', .62),
         'hood': photo_material('kc9315 hood photo', 'hood', .62),
-        'zip': photo_material('kc9315 zip photo', 'zip', .50),
+        'zip': photo_material('kc9315 zip photo', 'zip', .45),
     }
     # The zip's cloth tape is plain black webbing; only the teeth are metal, so
     # the photographed strip goes on the coil alone and cannot widen the zip.
@@ -282,7 +282,7 @@ def build():
     material_index['@tape'] = len(g.materials) - 1
     g.materials.append({
         'name': 'brushed nickel', 'doubleSided': True,
-        'pbrMetallicRoughness': {'baseColorFactor': [0.78, 0.78, 0.76, 1.0],
+        'pbrMetallicRoughness': {'baseColorFactor': [0.66, 0.66, 0.64, 1.0],
                                  'metallicFactor': 0.9, 'roughnessFactor': 0.34}})
     metal_index = len(g.materials) - 1
 

@@ -14650,11 +14650,14 @@
     let members = [], materials = [], flexing = [], blowing = [], opts = {}, signature = "", revision = 0, time = 0;
     let contact = null, shoulderBridges = [];
     let swayX = 0, swayZ = 0, disposed = false;
-    let hemSolver = null, bodice = null;
+    let hemSolver = null, hoodSolver = null, bodice = null;
+    const hoodPieces = [];
     const sleeveSolvers = [], sleeveProbes = [], sleeveState = [], probePieces = [];
     const hemProbe = new Ui(), hemWorld = new Ui(), hemPrev = new Ui(), hemBefore = new Ui();
     const frameQuat = new Ii(), accelVector = new Ui(), localAccel = new Ui();
-    let hemSamples = 0, creaseAmp = 0;
+    const neckProbe = new Ui(), neckWorld = new Ui(), neckPrev = new Ui(), neckBefore = new Ui();
+    const neckAccel = new Ui();
+    let hemSamples = 0, neckSamples = 0, creaseAmp = 0;
     function probeRing(mesh) {
       const attr = mesh.geometry.attributes.position;
       let low = Infinity;
@@ -14701,7 +14704,10 @@
       sleeveState.length = 0;
       probePieces.length = 0;
       hemSolver = null;
+      hoodSolver = null;
+      hoodPieces.length = 0;
       hemSamples = 0;
+      neckSamples = 0;
       swayX = swayZ = 0;
     }
     function build() {
@@ -14985,7 +14991,8 @@
         if (pullover && !pattern) {
           panel(upper, shell, "Folded hood", 30, 96, hoodDrape);
         } else if (pattern) {
-          panel(upper, shell, "Folded hood", 34, 56, (v3, u2) => hoodSurface(u2 * 2 - 1, v3));
+          const hoodMesh = panel(upper, shell, "Folded hood", 34, 56, (v3, u2) => hoodSurface(u2 * 2 - 1, v3));
+          hoodPieces.push({ mesh: hoodMesh, rest: hoodMesh.geometry.attributes.position.array.slice(), idle: true });
           panel(upper, rib, "Lined hood opening", 8, 48, (v3, u2) => hoodRoll(u2 * 2 - 1, v3));
         } else panel(upper, shell, "Folded hood", 18, 64, (v3, u2) => {
           const a2 = u2 * tau5, s2 = Math.sin(a2), c2 = Math.cos(a2), back = (1 - c2) * 0.5;
@@ -15352,7 +15359,7 @@
           let tuck = 0;
           if (fit) {
             const u2 = clamp5((t2 - seamT) / (1 - seamT), 0, 1);
-            const seamFullness = 0.011 * clamp5((fit.ease + 5) / 35, 0, 1.35);
+            const seamFullness = 7e-3 * clamp5((fit.ease + 5) / 35, 0, 1.35);
             const upperFold = seamFullness * Math.sin(Math.PI * clamp5(t2 / 0.38, 0, 1));
             const gather = smooth(u2, 0.22, 0.6) * (1 - smooth(u2, 0.86, 0.923));
             const phase = (u2 * folds + 0.33 * Math.sin(a2 + u2 * 3) + 0.09 * Math.sin(2 * a2 - u2 * 5) + 0.42 * Math.sin(a2 * 1.2 - u2 * 1.1)) * tau5;
@@ -15409,20 +15416,20 @@
           // hand's width above the cuff), and the light laid that step across the
           // arm as a hard band.
           [
-            [0, 0.022, 0.025],
-            [0.012, 0.036, 0.04],
-            [0.03, 0.048, 0.052],
-            [0.07, 0.056, 0.06],
-            [0.14, 0.062, 0.067],
-            [0.26, 0.06, 0.065],
-            [0.4, 0.055, 0.06],
-            [0.54, 0.051, 0.056],
-            [0.68, 0.049, 0.053],
-            [0.8, 0.047, 0.051],
-            [0.89, 0.044, 0.047],
-            [0.908, 0.039, 0.042],
-            [0.92, 0.035, 0.038],
-            [1, 0.033, 0.035]
+            [0, 0.018, 0.02],
+            [0.012, 0.032, 0.035],
+            [0.03, 0.044, 0.047],
+            [0.07, 0.052, 0.055],
+            [0.14, 0.057, 0.061],
+            [0.26, 0.055, 0.059],
+            [0.4, 0.051, 0.055],
+            [0.54, 0.048, 0.052],
+            [0.68, 0.046, 0.049],
+            [0.8, 0.044, 0.047],
+            [0.89, 0.042, 0.044],
+            [0.908, 0.038, 0.04],
+            [0.92, 0.034, 0.036],
+            [1, 0.032, 0.034]
           ]
         );
         let foldAmplitude = 0;
@@ -15513,9 +15520,9 @@
         sleeveSolvers.push(createRowSolver({
           rows: sleeveBands + 1,
           fabric: opts.material,
-          gain: 1.7,
-          weight: Array.from({ length: sleeveBands + 1 }, (_2, k2) => Math.pow(k2 / sleeveBands, 2.2)),
-          cap: Array.from({ length: sleeveBands + 1 }, (_2, k2) => 15e-4 + 45e-4 * k2 / sleeveBands)
+          gain: 0.95,
+          weight: Array.from({ length: sleeveBands + 1 }, (_2, k2) => Math.pow(k2 / sleeveBands, 1.9)),
+          cap: Array.from({ length: sleeveBands + 1 }, (_2, k2) => 15e-4 + 0.0135 * Math.pow(k2 / sleeveBands, 1.3))
         }));
         sleeveProbes.push(new Ui(0, -sleeveLength * 0.94, 0));
         sleeveState.push({ world: new Ui(), prev: new Ui(), before: new Ui(), samples: 0 });
@@ -15543,11 +15550,21 @@
       hemSolver = createRowSolver({
         rows: hemBands + 1,
         fabric: opts.material,
-        weight: Array.from({ length: hemBands + 1 }, (_2, k2) => k2 / hemBands),
-        cap: Array.from({ length: hemBands + 1 }, (_2, k2) => 4e-3 + 0.019 * k2 / hemBands)
+        gain: 0.55,
+        weight: Array.from({ length: hemBands + 1 }, (_2, k2) => Math.pow(k2 / hemBands, 1.45)),
+        cap: Array.from({ length: hemBands + 1 }, (_2, k2) => 4e-3 + 0.042 * Math.pow(k2 / hemBands, 1.25))
       });
       hemProbe.set(0, -bodyLength * 0.9, 0);
       hemSamples = 0;
+      hoodSolver = hoodPieces.length ? createRowSolver({
+        rows: 9,
+        fabric: opts.material,
+        gain: 0.42,
+        weight: Array.from({ length: 9 }, (_2, k2) => Math.pow(k2 / 8, 1.3)),
+        cap: Array.from({ length: 9 }, (_2, k2) => 3e-3 + 0.017 * Math.pow(k2 / 8, 1.2))
+      }) : null;
+      neckProbe.set(0, -0.012, 0);
+      neckSamples = 0;
       contact = createGarmentContact(upper, bodyAt, hemY, lowerColliders);
       if (contact) blowing.forEach((piece) => contact.bind(piece));
       torsoMesh.userData.sampleGarment = true;
@@ -15569,6 +15586,8 @@
       const turbulence = clamp5(Number(options.turbulence) || 0, 0, 1);
       const gravity = clamp5(Number(options.gravity ?? 9.81), 0, 30);
       const live = options.clothPhysics !== false;
+      const walk = options.walking ? clamp5(Number(options.speed) || 1, 0, 4) : 0;
+      const stride = Math.sin(phase) * walk, sway = Math.sin(phase * 0.5) * walk;
       const env = { wind: air, direction: direction * 180 / Math.PI, gravity, turbulence, clock: time };
       creaseAmp = 0;
       localAccel.set(0, 0, 0);
@@ -15589,9 +15608,28 @@
         env.inertiaY = -localAccel.y;
         env.inertiaZ = -localAccel.z;
         hemSolver.step(step2, null, env);
+        if (hoodSolver) {
+          neckWorld.copy(neckProbe).applyMatrix4(bodice.matrixWorld);
+          if (neckSamples >= 2) {
+            neckAccel.copy(neckWorld).addScaledVector(neckPrev, -2).add(neckBefore).multiplyScalar(1 / (step2 * step2));
+            const span = neckAccel.length();
+            if (span > 20) neckAccel.multiplyScalar(20 / span);
+          } else neckAccel.set(0, 0, 0);
+          neckBefore.copy(neckPrev);
+          neckPrev.copy(neckWorld);
+          neckSamples++;
+          bodice.getWorldQuaternion(frameQuat).invert();
+          localAccel.copy(neckAccel).applyQuaternion(frameQuat);
+          env.inertiaX = -localAccel.x;
+          env.inertiaY = -localAccel.y;
+          env.inertiaZ = -localAccel.z;
+          hoodSolver.step(step2, null, env);
+        }
       } else {
         hemSolver.reset();
         hemSamples = 0;
+        hoodSolver?.reset();
+        neckSamples = 0;
       }
       const hemRow = hemBands * 3;
       swayX = hemSolver.offset[hemRow];
@@ -15671,7 +15709,7 @@
       }
       contact?.update(swayX, swayZ);
       for (const piece of blowing) {
-        const { mesh, rest, bands, theta, nx, nz, zone } = piece;
+        const { mesh, rest, weights, bands, theta, nx, nz, zone } = piece;
         const attr = mesh.geometry.attributes.position;
         const arr = attr.array;
         const gather = clamp5(Math.hypot(swayX, swayZ) / 0.012, 0, 1);
@@ -15686,15 +15724,36 @@
             de2 = hemSolver.spec.crease * hemSolver.spec.creaseScale * gather * a2 * ridge;
             if (Math.abs(de2) > creaseAmp) creaseAmp = Math.abs(de2);
           }
-          arr[j2] = rest[j2] + ox + nx[i2] * de2;
-          arr[j2 + 1] = rest[j2 + 1] + oy + 0.055 * Math.abs(ox + oz);
-          arr[j2 + 2] = rest[j2 + 2] + oz + nz[i2] * de2;
+          const c2 = Math.cos(theta[i2]), w2 = weights[i2] * weights[i2];
+          const swing = stride * w2 * (0.0135 * c2 + 4e-3), rise = Math.max(0, stride * c2) * w2 * 0.012;
+          arr[j2] = rest[j2] + ox + nx[i2] * de2 + sway * w2 * 6e-3;
+          arr[j2 + 1] = rest[j2 + 1] + oy + 0.055 * Math.abs(ox + oz) + rise;
+          arr[j2 + 2] = rest[j2 + 2] + oz + nz[i2] * de2 + swing;
         }
         if (contact) {
           contact.apply(piece, attr);
         }
         if (mesh.userData.sampleGarment) mesh.geometry.computeVertexNormals();
         attr.needsUpdate = true;
+      }
+      if (hoodSolver && hoodPieces.length && live) {
+        for (const piece of hoodPieces) {
+          const attr = piece.mesh.geometry.attributes.position;
+          const uv = piece.mesh.geometry.attributes.uv;
+          const arr = attr.array;
+          for (let i2 = 0; i2 < arr.length / 3; i2++) {
+            const j2 = i2 * 3;
+            const vv = clamp5(uv ? 1 - uv.getY(i2) : 0, 0, 1);
+            const b2 = vv * 9, r2 = Math.min(9, b2 | 0), f2 = b2 - r2;
+            const ox = hoodSolver.at(r2, f2, 0), oy = hoodSolver.at(r2, f2, 1), oz = hoodSolver.at(r2, f2, 2);
+            const w2 = vv * vv;
+            arr[j2] = piece.rest[j2] + ox + sway * w2 * 4e-3;
+            arr[j2 + 1] = piece.rest[j2 + 1] + oy + Math.max(0, stride) * w2 * 4e-3 + Math.abs(oy) * 0.35;
+            arr[j2 + 2] = piece.rest[j2 + 2] + oz + stride * w2 * 6e-3;
+          }
+          attr.needsUpdate = true;
+          piece.mesh.geometry.computeVertexNormals();
+        }
       }
       materials.forEach((m2) => {
         m2.wireframe = !!options.wireframe;
@@ -15726,6 +15785,7 @@
           hem: hemSolver ? hemSolver.hem : 0,
           peak: hemSolver ? hemSolver.peak : 0,
           sleeve: sleeveSolvers.reduce((m2, s2) => Math.max(m2, s2.peak), 0),
+          hood: hoodSolver ? hoodSolver.peak : 0,
           crease: creaseAmp
         };
       },
@@ -15737,7 +15797,9 @@
       },
       resetCloth() {
         hemSolver?.reset();
+        hoodSolver?.reset();
         hemSamples = 0;
+        neckSamples = 0;
         for (const s2 of sleeveSolvers) s2.reset();
         for (const s2 of sleeveState) s2.samples = 0;
         swayX = swayZ = 0;

@@ -1011,10 +1011,10 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         // a ring. The old table stepped up again in the forearm (a 6 mm bump a
         // hand's width above the cuff), and the light laid that step across the
         // arm as a hard band.
-        [[0,.022,.025],[.012,.036,.040],[.030,.048,.052],[.070,.056,.060],
-        [.14,.062,.067],[.26,.060,.065],[.40,.055,.060],[.54,.051,.056],
-        [.68,.049,.053],[.80,.047,.051],[.89,.044,.047],[.908,.039,.042],
-        [.92,.035,.038],[1,.033,.035]];
+        [[0,.018,.020],[.012,.032,.035],[.030,.044,.047],[.070,.052,.055],
+        [.14,.057,.061],[.26,.055,.059],[.40,.051,.055],[.54,.048,.052],
+        [.68,.046,.049],[.80,.044,.047],[.89,.042,.044],[.908,.038,.040],
+        [.92,.034,.036],[1,.032,.034]];
       let foldAmplitude=0;
       const folds=fit?3.7+Math.min(2.4,fit.sleeveStack*14):4;
       function sleeveAt(t,a,lift=0){
@@ -1022,7 +1022,7 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         let tuck=0;
         if(fit){
           const u=clamp((t-seamT)/(1-seamT),0,1);
-          const seamFullness=.011*clamp((fit.ease+5)/35,0,1.35);
+          const seamFullness=.007*clamp((fit.ease+5)/35,0,1.35);
           const upperFold=seamFullness*Math.sin(Math.PI*clamp(t/.38,0,1));
           const gather=smooth(u,.22,.60)*(1-smooth(u,.86,.923));
           const phase=(u*folds+.33*Math.sin(a+u*3)+.09*Math.sin(2*a-u*5)+.42*Math.sin(a*1.2-u*1.1))*tau;
