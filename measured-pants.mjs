@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30waist2';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30waist3';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-27q';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30waist2';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30waist3';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -181,7 +181,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     // The cloth is one smooth ring, so it has to clear the proudest corner near
     // a spoke, not only the one it happens to pass through.
     const widen=new Float32Array(samples);
-    for(let j=0;j<samples;j++)widen[j]=Math.max(need[(j+samples-1)%samples],need[j],need[(j+1)%samples]);
+    for(let j=0;j<samples;j++)widen[j]=Math.max(need[(j+samples-2)%samples],need[(j+samples-1)%samples],need[j],need[(j+1)%samples],need[(j+2)%samples]);
     need.set(widen);
     for(let j=0;j<samples;j++)scratch[j]=(need[(j+samples-1)%samples]+2*need[j]+need[(j+1)%samples])*.25;
     need.set(scratch);

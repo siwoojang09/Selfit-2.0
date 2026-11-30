@@ -1,8 +1,8 @@
 import {markTrousers} from './clothing-layers.mjs';
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30waist2';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30waist3';
 // All garment dimensions and solver distances are in metres.
 import { makeSkirt } from './cloth.mjs?v=2026-11-27q';
-import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-30waist2';
+import { makeMeasuredPants } from './measured-pants.mjs?v=2026-11-30waist3';
 import { makeAssetPants } from './asset-pants.mjs?v=2026-11-29wide2';
 import { getAvatarFit, bodyWidth } from './fit-body-sections.mjs?v=2026-11-27q';
 
