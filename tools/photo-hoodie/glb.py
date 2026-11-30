@@ -11,6 +11,7 @@ the wearer's torso, sleeves, hood, rib and zip all read as the actual garment.
     python3 tools/photo-hoodie/glb.py
 """
 import io, json, pathlib, struct
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -35,7 +36,7 @@ def piece_idx(i):
 # truth rather than guessing, or every UV lands on the wrong meridian.
 COLS = {
     'Measured garment body': 64, 'Ribbed waistband': 68, 'Folded bottom hem': 64,
-    'Folded hood': 64, 'Lined hood opening': 60, 'Zip tape': 96,
+    'Folded hood': 56, 'Lined hood opening': 48, 'Neck lining': 48, 'Zip tape': 96,
     'Silver coil zipper': 96, 'Sleeve': 34, 'Dropped shoulder seam': 36,
     'Sleeve cuff': 36, 'Turned cuff edge': 36,
 }
@@ -131,12 +132,16 @@ def uv_zip(pos):
     return out
 
 
+# The hood is its own surface: `own` keeps the UVs the pattern's panel swept
+# with it (u across the mouth, v from the mouth down the fall), which is what
+# its bake is laid out in.
 RULES = {
     'Measured garment body': ('body', uv_ring),
     'Ribbed waistband': ('body', uv_ring),
     'Folded bottom hem': ('body', uv_ring),
-    'Folded hood': ('hood', lambda p, c: uv_hood(p)),
-    'Lined hood opening': ('hood', lambda p, c: uv_hood(p)),
+    'Folded hood': ('hood', 'own'),
+    'Lined hood opening': ('hood', 'own'),
+    'Neck lining': ('hood', 'own'),
     'Zip tape': ('@tape', lambda p, c: uv_zip(p)),
     'Silver coil zipper': ('zip', lambda p, c: uv_zip(p)),
     'Sleeve': ('sleeve', uv_sleeve),
@@ -146,6 +151,15 @@ RULES = {
 }
 METAL = ('Interlocking zipper teeth', 'Zipper slider', 'Zipper pull',
          'Lower zipper slider', 'Lower zipper pull')
+
+
+def shrink(img, factor=2):
+    """Half-size an auxiliary map: a normal of grain is high-entropy and would
+    otherwise triple the file for detail no screen resolves."""
+    if factor <= 1:
+        return img
+    h, w = img.shape[:2]
+    return cv2.resize(img, (max(1, w // factor), max(1, h // factor)), interpolation=cv2.INTER_AREA)
 
 
 def jpeg(img, quality=88, gray=False):
@@ -210,7 +224,11 @@ class Gltf:
 
 def build():
     g = Gltf()
-    g.samplers = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}]
+    # The atlases are not tiles: a vertex whose v runs a millimetre past the
+    # shoulder seam must see the seam row again, not wrap round to the cuff rib
+    # at the other end of the sleeve.
+    g.samplers = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 33071, 'wrapT': 33071},
+                  {'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}]
 
     def photo_material(name, tag, gain):
         """One matte black cotton surface, lit by the scene instead of the shop.
@@ -227,13 +245,14 @@ def build():
         the chest.
         """
         colour_img = np.asarray(Image.open(WORK / f'{tag}.png').convert('RGB'))
-        normal_img = np.asarray(Image.open(WORK / f'normal-{tag}.png').convert('RGB'))
-        rough_img = np.asarray(Image.open(WORK / f'rough-{tag}.png').convert('L'))
+        normal_img = shrink(np.asarray(Image.open(WORK / f'normal-{tag}.png').convert('RGB')))
+        rough_img = shrink(np.asarray(Image.open(WORK / f'rough-{tag}.png').convert('L')))
         mr = np.zeros(rough_img.shape + (3,), np.uint8)
         mr[:, :, 1] = rough_img
-        c = g.texture(g.image(jpeg(colour_img, 92), 'image/jpeg'))
-        n = g.texture(g.image(jpeg(normal_img, 84), 'image/jpeg'))
-        m = g.texture(g.image(jpeg(mr, 85), 'image/jpeg'))
+        wrap = 1 if tag == 'zip' else 0
+        c = g.texture(g.image(jpeg(colour_img, 92), 'image/jpeg'), wrap)
+        n = g.texture(g.image(jpeg(normal_img, 86), 'image/jpeg'), wrap)
+        m = g.texture(g.image(jpeg(mr, 85), 'image/jpeg'), wrap)
         g.materials.append({
             'name': name, 'doubleSided': True,
             'pbrMetallicRoughness': {
@@ -242,7 +261,7 @@ def build():
                 'metallicRoughnessTexture': {'index': m},
                 'metallicFactor': 0.0, 'roughnessFactor': 1.0,
             },
-            'normalTexture': {'index': n, 'scale': .55},
+            'normalTexture': {'index': n, 'scale': 1.0},
         })
         return len(g.materials) - 1
 
@@ -278,7 +297,10 @@ def build():
         else:
             tag, rule = RULES[name]
             cols = columns_for(i)
-            uv = rule(pos, cols) if rule is not uv_sleeve else rule(pos, cols, arm)
+            if rule == 'own':
+                uv = data[f'p{i}_uv'].astype(np.float32).reshape(-1, 2)
+            else:
+                uv = rule(pos, cols) if rule is not uv_sleeve else rule(pos, cols, arm)
             material = material_index[tag]
         if arm is not None:
             # Assemble the sleeves onto the shoulders so the file is a garment

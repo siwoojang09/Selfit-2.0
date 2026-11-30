@@ -1,11 +1,11 @@
 // Panel dimensions are expressed in metres; the catalog records retail flat-lay measurements in centimetres.
 import * as T from './vendor/three.module.js';
-import {createGarmentContact} from './garment-contact.mjs?v=2026-11-27q';
-import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-11-27q';
-import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-11-27q';
-import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-11-27q';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-27q';
-import {pieceKey} from './photo-hoodie.mjs?v=2026-11-27q';
+import {createGarmentContact} from './garment-contact.mjs?v=2026-11-30hood';
+import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-11-30hood';
+import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-11-30hood';
+import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-11-30hood';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-30hood';
+import {pieceKey} from './photo-hoodie.mjs?v=2026-11-30hood';
 
 const tau=2*Math.PI;
 // Secondary motion is solved on short chains of bands: the bodice hem and each
@@ -202,11 +202,14 @@ export function attachSample(body,initial={},lowerColliders=[]) {
   let members=[],materials=[],flexing=[],blowing=[],opts={},signature='',revision=0,time=0;
   let contact=null,shoulderBridges=[];
   let swayX=0,swayZ=0,disposed=false;
-  let hemSolver=null,bodice=null;
+  let hemSolver=null,hoodSolver=null,bodice=null;
+  const hoodPieces=[];
   const sleeveSolvers=[],sleeveProbes=[],sleeveState=[],probePieces=[];
   const hemProbe=new T.Vector3(),hemWorld=new T.Vector3(),hemPrev=new T.Vector3(),hemBefore=new T.Vector3();
   const frameQuat=new T.Quaternion(),accelVector=new T.Vector3(),localAccel=new T.Vector3();
-  let hemSamples=0,creaseAmp=0;
+  const neckProbe=new T.Vector3(),neckWorld=new T.Vector3(),neckPrev=new T.Vector3(),neckBefore=new T.Vector3();
+  const neckAccel=new T.Vector3();
+  let hemSamples=0,neckSamples=0,creaseAmp=0;
   // The lowest ring of a panel, sampled around its circumference: the cuffs and
   // the bodice hem, whose own displacement the secondary solver is judged on.
   function probeRing(mesh){
@@ -239,7 +242,7 @@ export function attachSample(body,initial={},lowerColliders=[]) {
     materials.forEach(m=>{m.map?.dispose();m.normalMap?.dispose();m.roughnessMap?.dispose();m.dispose();});
     members=[];materials=[];flexing=[];blowing=[];shoulderBridges=[];
     sleeveSolvers.length=0;sleeveProbes.length=0;sleeveState.length=0;probePieces.length=0;
-    hemSolver=null;hemSamples=0;swayX=swayZ=0;
+    hemSolver=null;hoodSolver=null;hoodPieces.length=0;hemSamples=0;neckSamples=0;swayX=swayZ=0;
   }
   function build() {
     const id=String(opts.id||opts.sampleId||'');
@@ -452,6 +455,10 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       // with the cloth between the neckline seam and the mouth hanging in
       // folds as it widens over the shoulder blades.
       const hoodSeamY=1.4560*KY;
+      // The pattern's own neck/shoulder junction. The hard-coded 1.456 frame
+      // height is the 178 cm reference; a worn-down hood has to hang from the
+      // neckline the body was actually drawn with.
+      const hoodNeckY=topY;
       const hoodSeamHalf=.050;   // half the neckline's width across the back
       const hoodHalf=.145;       // half the mouth's width: some 29 cm of cloth
       // The back of the panel at a height, as an ellipse: this is what the
@@ -461,6 +468,64 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         const rx=sampleProfile(bodiceRows,t)[0],rz=sampleProfile(bodiceRows,t)[1];
         const q=clamp(Math.abs(x)/Math.max(rx,.02),0,.985);
         return [x,y,-rz*Math.sqrt(1-q*q)+.003];
+      };
+      // --- the worn-down hood, as a bag of doubled fleece ---------------------
+      // Its mouth is a curve that runs round the back of the neck a couple of
+      // centimetres above the shoulder seam: at the middle of the back it stands
+      // behind the neck, and at both ends it turns forward onto the sides of the
+      // neck, which is where the cloth goes under the shoulder seam. From that
+      // curve the bag falls backwards and down over the shoulder blades, lying
+      // on the cloth instead of standing off it, so the side edges melt into the
+      // back and the bottom edge is a rounded, slightly scalloped fold — the
+      // crown of the hood — and not a cut plate.
+      const hoodMouthX=.100, hoodMouthY=hoodNeckY+.011;
+      const hoodMouth=s=>{
+        const x=s*hoodMouthX,e=Math.abs(s);
+        const back=Math.sqrt(Math.max(0,1-(x/hoodMouthX)**2));
+        return [x,hoodMouthY-.040*Math.pow(e,1.6),.002-.060*back];
+      };
+      const HOOD_ROLL=.930;          // where the crown turns under itself
+      const hoodCloth=(s,v)=>{
+        const e=Math.abs(s),m=hoodMouth(s);
+        // The cloth leaves the mouth at the width of the neck, spreads over the
+        // shoulder blades, and gathers again into the hanging crown.
+        const wide=smooth(v,.02,.34);
+        const half=lerp(hoodMouthX,.143,wide)*(1-.05*smooth(v,.86,1)*Math.pow(e,4));
+        const x=s*half;
+        const y=lerp(m[1],hoodNeckY-(.262-.026*e*e),Math.pow(v,.92))
+          +.0024*Math.sin(v*4.1+s*1.9)*smooth(v,.15,.75)/sy;
+        const back=hoodBack(x,y)[2];
+        // Its own bulk: the bag stands a couple of centimetres off the back in
+        // the middle of the fall. At the side edges it turns down onto the
+        // cloth over one centimetre, so the outline is an edge with a shadow
+        // in it rather than a surface that melts into the back.
+        const bulk=(.002+.026*smooth(v,.03,.42)+.008*smooth(v,.46,1))*(1-.80*smooth(e,.90,1));
+        // A hood is a whole sack of doubled fleece folded down: it does not lie
+        // as a sheet. Two slow folds across the fall and one down it, plus a
+        // shallow crinkle at the mouth where the cloth is gathered.
+        const fold=.0045*Math.sin(v*3.1+s*1.15+.5)*smooth(v,.16,.62)
+          +.0030*Math.sin(s*2.4-v*1.5)*smooth(v,.10,.95)
+          +.0016*Math.sin(v*8.5-e*1.4)*smooth(v,.04,.30);
+        return [x,y,back-Math.max(.0012,bulk+fold)];
+      };
+      // The crown of a worn-down hood is its own hem: the cloth is turned under
+      // and sewn, so the bottom of the bag is a roll, not a cut edge.
+      const hoodSurface=(s,v)=>{
+        if(v<=HOOD_ROLL)return hoodCloth(s,v);
+        const base=hoodCloth(s,HOOD_ROLL),e=Math.abs(s);
+        const phi=(v-HOOD_ROLL)/(1-HOOD_ROLL)*Math.PI;
+        const r=(.0135+.0045*Math.cos(phi))*(1-.80*Math.pow(e,4));
+        return [base[0],base[1]-r*Math.sin(phi),base[2]+r*(1-Math.cos(phi))];
+      };
+      // The mouth is doubled cloth turned over: a soft roll standing behind the
+      // neck. It is the only part of the hood the front of the garment shows.
+      const hoodRoll=(s,v)=>{
+        const e=Math.abs(s),c=hoodMouth(s),phi=v*tau;
+        const x=c[0]/hoodMouthX,r=Math.sqrt(Math.max(0,1-x*x));
+        const wall=(.0105+.0035*Math.cos(phi))*(1-.86*Math.pow(e,6));
+        const centre=[c[0]+x*.0035,c[1]+.0105,c[2]-r*.0035];
+        return [centre[0]+x*wall,centre[1]+wall*Math.sin(phi),
+          centre[2]-r*wall];
       };
       // A worn-down hood is a curtain of doubled fleece hung from the neckline:
       // its mouth edge is lowest at the middle of the back and rises to the
@@ -492,21 +557,13 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       }
       if(pullover&&!pattern){
         panel(upper,shell,'Folded hood',30,96,hoodDrape);
+      } else if(pattern){
+        const hoodMesh=panel(upper,shell,'Folded hood',34,56,(v,u)=>hoodSurface(u*2-1,v));
+        hoodPieces.push({mesh:hoodMesh,rest:hoodMesh.geometry.attributes.position.array.slice(),idle:true});
+        panel(upper,rib,'Lined hood opening',8,48,(v,u)=>hoodRoll(u*2-1,v));
       } else panel(upper,shell,'Folded hood',18,64,(v,u)=>{
         const a=u*tau,s=Math.sin(a),c=Math.cos(a),back=(1-c)*.5;
         const bulge=Math.sin(Math.PI*v);
-        if(pattern){          // The hood is worn down, so what the back shows is the shell laid
-          // over the shoulder blades: a wide triangle, its top edge along the
-          // shoulder line and its point at the middle of the back, standing a
-          // few centimetres off the cloth. The drop is deeper at the centre
-          // back and shallower at the sides, which is what makes the triangle.
-          const drop=.014+.28*Math.max(0,back-.06)**1.55;
-          const inner=bodyAt(0,a),outer=bodyAt(drop,a);
-          outer[0]=clamp(outer[0],-.155,.155);
-          return [lerp(inner[0],outer[0],v)+s*(.004+.026*bulge),
-            lerp(inner[1],outer[1],v)+bulge*(.016+.040*back)/sy,
-            lerp(inner[2],outer[2],v)+c*(.004+.030*bulge)*Math.max(.25,back)];
-        }
         const rx=(lerp(.060,.080+.035*back,v)+.019*bulge);
         const rz=(lerp(.050,.060+.05*back,v)+.027*bulge);
         const base=1.452*KY-.038*Math.max(c,0)**2;
@@ -526,12 +583,8 @@ export function attachSample(body,initial={},lowerColliders=[]) {
           1.4515*KY+lift*Math.sin(phi)*(1-.30*Math.max(0,c))-.004*back*Math.max(0,-Math.cos(phi)),
           Math.cos(a)*r+.003];
       });
-      if(hoodie) panel(upper,rib,'Lined hood opening',6,60,(v,u)=>{
+      if(hoodie&&!pattern) panel(upper,rib,'Lined hood opening',6,60,(v,u)=>{
         const a=u*tau,c=Math.cos(a),back=(1-c)*.5;
-        if(pattern){
-          const p=bodyAt(0,a);
-          return [p[0]+Math.sin(a)*(.002+v*.006),p[1]+(.004+.003*back)*Math.sin(v*Math.PI)/sy,p[2]+c*(.002+v*.006)];
-        }
         return [Math.sin(a)*lerp(.054,.081+.035*back,v),1.47*KY-.037*Math.max(c,0)**2-.132*back**2*v,Math.cos(a)*lerp(.048,.061+.05*back,v)-.020*back*v];
       });
       // Through a pullover's neck the lining shows behind the neck; without it
@@ -932,8 +985,11 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       const dropX=armhole?clamp(Math.abs(armhole[0])-.18,0,.14):0;
       // A work jacket's sleeve is roomy but not a cape: the chest allowance must not
       // also inflate the arm, or the shoulder becomes a wing.
-      const mount=group(joint),cap=armhole?armhole[1]-anatomy.base.shoulderY-.030-sleeveHang:puffer?-.050:fit?shoulderRise+.002:(long?.014:.017),
-        loose=workjacket?clamp(chest/60,.95,1.08):clamp(chest/54,.82,1.3);
+      // The sleeve's top row is the cloth that wraps over the shoulder: it has to
+      // sit just under the body's own shoulder line, not a hand above it, or the
+      // cap reads as a shoulder pad.
+      const mount=group(joint),cap=armhole?armhole[1]-anatomy.base.shoulderY-.030-sleeveHang:puffer?-.050:fit?shoulderRise*.34+.004:(long?.014:.017),
+        loose=workjacket?clamp(chest/60,.95,1.08):clamp(chest/58,.84,1.12);
       if(dropX)mount.position.x=sign*dropX;
       if(fit)mount.scale.set(1/torso.scale.x,1,1/torso.scale.z);
       // A shirt's cuff ends on the wrist; the hand guide is for a knit's ribbed
@@ -950,9 +1006,15 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         [[0,.007,.008],[.025,.026,.028],[.055,.043,.046],[.095,.055,.059],[.15,.063,.067],
         [.28,.065,.069],[.46,.057,.064],[.57,.055,.061],[.64,.058,.062],[.72,.055,.059],
         [.81,.052,.055],[.89,.049,.052],[.908,.043,.045],[.92,.036,.039],[1,.034,.035]]:
-        [[0,.014,.017],[.03,.040,.044],[.075,.060,.064],[.14,.065,.070],
-        [.28,.065,.069],[.46,.057,.064],[.57,.055,.061],[.64,.058,.062],[.72,.055,.059],
-        [.81,.052,.055],[.89,.049,.052],[.908,.043,.045],[.92,.036,.039],[1,.034,.035]];
+        // One arm from the shoulder to the wrist: a rounded cap that tucks under
+        // the body's shoulder line, a bicep, and a forearm that narrows without
+        // a ring. The old table stepped up again in the forearm (a 6 mm bump a
+        // hand's width above the cuff), and the light laid that step across the
+        // arm as a hard band.
+        [[0,.022,.025],[.012,.036,.040],[.030,.048,.052],[.070,.056,.060],
+        [.14,.062,.067],[.26,.060,.065],[.40,.055,.060],[.54,.051,.056],
+        [.68,.049,.053],[.80,.047,.051],[.89,.044,.047],[.908,.039,.042],
+        [.92,.035,.038],[1,.033,.035]];
       let foldAmplitude=0;
       const folds=fit?3.7+Math.min(2.4,fit.sleeveStack*14):4;
       function sleeveAt(t,a,lift=0){
@@ -963,18 +1025,20 @@ export function attachSample(body,initial={},lowerColliders=[]) {
           const seamFullness=.011*clamp((fit.ease+5)/35,0,1.35);
           const upperFold=seamFullness*Math.sin(Math.PI*clamp(t/.38,0,1));
           const gather=smooth(u,.22,.60)*(1-smooth(u,.86,.923));
-          const phase=(u*folds+.33*Math.sin(a+u*3)+.09*Math.sin(2*a-u*5))*tau;
+          const phase=(u*folds+.33*Math.sin(a+u*3)+.09*Math.sin(2*a-u*5)+.42*Math.sin(a*1.2-u*1.1))*tau;
           // Nested folds return some fabric along the arm. Their shallow radial relief
           // keeps the silhouette soft even when the cuff takes up considerable slack.
           tuck=foldAmplitude*Math.cos(phase)*gather/sy;
           // Heavy canvas folds rather than puffs: the radial part of the
           // sleeve's own relief is held back, so the arm does not read as a
-          // stack of rings.
-          const bunch=foldAmplitude*(workjacket?.04:.27)*Math.sin(phase)*gather;
+          // stack of rings. A fleece sleeve carries its fullness as a few
+          // diagonal creases on the inside of the arm, not as hoops round it.
+          const inner=.38+.62*Math.max(0,-Math.cos(a-u*.9));
+          const bunch=foldAmplitude*(workjacket?.04:.16)*Math.sin(phase)*gather*inner;
           rx+=upperFold+bunch;rz+=upperFold+bunch;
 
         }
-        const ruffle=(.0023*Math.sin(a*5-t*8)+.0013*Math.sin(9*a+13*t))*smooth(t,.035,.15)*(1-smooth(t,.89,.92));
+        const ruffle=(.0018*Math.sin(a*5-t*8)+.0011*Math.sin(9*a+13*t))*smooth(t,.10,.26)*(1-smooth(t,.89,.92));
         const y=lerp(cap,-sleeveLength,t)+tuck;
         rx=rx*loose+ruffle;rz=rz*loose+ruffle;
         if(puffer){
@@ -1064,9 +1128,9 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       });
       // A worn cuff is held by the hand, so the sleeve releases later and less
       // than a loose hem does, and its stiffness is raised to match.
-      sleeveSolvers.push(createRowSolver({rows:sleeveBands+1,fabric:opts.material,gain:1.7,
-        weight:Array.from({length:sleeveBands+1},(_,k)=>Math.pow(k/sleeveBands,2.2)),
-        cap:Array.from({length:sleeveBands+1},(_,k)=>.0015+.0045*k/sleeveBands)}));
+      sleeveSolvers.push(createRowSolver({rows:sleeveBands+1,fabric:opts.material,gain:.95,
+        weight:Array.from({length:sleeveBands+1},(_,k)=>Math.pow(k/sleeveBands,1.9)),
+        cap:Array.from({length:sleeveBands+1},(_,k)=>.0015+.0135*Math.pow(k/sleeveBands,1.3))}));
       // The cuff rings the wrist, so its own world acceleration is what the
       // released sleeve rows have to fight on the way through the stride.
       sleeveProbes.push(new T.Vector3(0,-sleeveLength*.94,0));
@@ -1093,11 +1157,21 @@ export function attachSample(body,initial={},lowerColliders=[]) {
     });
     // The hem is the released end of the bodice: anchored at the waistband
     // weight line, free and heavy at the bottom edge.
-    hemSolver=createRowSolver({rows:hemBands+1,fabric:opts.material,
-      weight:Array.from({length:hemBands+1},(_,k)=>k/hemBands),
-      cap:Array.from({length:hemBands+1},(_,k)=>.004+.019*k/hemBands)});
+    // A heavier hem than the drawn presets: a fleece body hangs from the
+    // shoulders and swings as one piece, so its released rows are softer, carry
+    // more travel, and take longer to settle.
+    hemSolver=createRowSolver({rows:hemBands+1,fabric:opts.material,gain:.55,
+      weight:Array.from({length:hemBands+1},(_,k)=>Math.pow(k/hemBands,1.45)),
+      cap:Array.from({length:hemBands+1},(_,k)=>.004+.042*Math.pow(k/hemBands,1.25))});
     hemProbe.set(0,-bodyLength*.9,0);
     hemSamples=0;
+    // The hood hangs from the neck and not from the hem: its own chain runs
+    // from the mouth (sewn to the neckline) to the crown, which is free.
+    hoodSolver=hoodPieces.length?createRowSolver({rows:9,fabric:opts.material,gain:.42,
+      weight:Array.from({length:9},(_,k)=>Math.pow(k/8,1.3)),
+      cap:Array.from({length:9},(_,k)=>.003+.017*Math.pow(k/8,1.2))}):null;
+    neckProbe.set(0,-.012,0);
+    neckSamples=0;
     contact=createGarmentContact(upper,bodyAt,hemY,lowerColliders);
     if(contact)blowing.forEach(piece=>contact.bind(piece));
     torsoMesh.userData.sampleGarment=true;
@@ -1116,6 +1190,11 @@ export function attachSample(body,initial={},lowerColliders=[]) {
     const turbulence=clamp(Number(options.turbulence)||0,0,1);
     const gravity=clamp(Number(options.gravity??9.81),0,30);
     const live=options.clothPhysics!==false;
+    // A walking figure pushes its own hem: the panel in front of the leading
+    // thigh is carried forward and lifted, the one behind trails, and both
+    // arrive a beat after the hips do.
+    const walk=options.walking?clamp(Number(options.speed)||1,0,4):0;
+    const stride=Math.sin(phase)*walk,sway=Math.sin(phase*.5)*walk;
     const env={wind:air,direction:direction*180/Math.PI,gravity,turbulence,clock:time};
     creaseAmp=0;
     // The released rows ride a moving frame, so their inertia comes from the
@@ -1134,8 +1213,24 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       localAccel.copy(accelVector).applyQuaternion(frameQuat);
       env.inertiaX=-localAccel.x;env.inertiaY=-localAccel.y;env.inertiaZ=-localAccel.z;
       hemSolver.step(step,null,env);
+      // The hood's chain hangs from the neckline, so its inertia is the
+      // acceleration of a point at the nape rather than at the hips.
+      if(hoodSolver){
+        neckWorld.copy(neckProbe).applyMatrix4(bodice.matrixWorld);
+        if(neckSamples>=2){
+          neckAccel.copy(neckWorld).addScaledVector(neckPrev,-2).add(neckBefore).multiplyScalar(1/(step*step));
+          const span=neckAccel.length();
+          if(span>20)neckAccel.multiplyScalar(20/span);
+        }else neckAccel.set(0,0,0);
+        neckBefore.copy(neckPrev);neckPrev.copy(neckWorld);neckSamples++;
+        bodice.getWorldQuaternion(frameQuat).invert();
+        localAccel.copy(neckAccel).applyQuaternion(frameQuat);
+        env.inertiaX=-localAccel.x;env.inertiaY=-localAccel.y;env.inertiaZ=-localAccel.z;
+        hoodSolver.step(step,null,env);
+      }
     }else{
       hemSolver.reset();hemSamples=0;
+      hoodSolver?.reset();neckSamples=0;
     }
     const hemRow=hemBands*3;
     swayX=hemSolver.offset[hemRow];swayZ=hemSolver.offset[hemRow+2];
@@ -1205,7 +1300,7 @@ export function attachSample(body,initial={},lowerColliders=[]) {
     }
     contact?.update(swayX,swayZ);
     for(const piece of blowing){
-      const {mesh,rest,bands,theta,nx,nz,zone}=piece;
+      const {mesh,rest,weights,bands,theta,nx,nz,zone}=piece;
       const attr=mesh.geometry.attributes.position;
       const arr=attr.array;
       // Fabric gathered by the hem's own swing creases where the sway is largest.
@@ -1222,13 +1317,35 @@ export function attachSample(body,initial={},lowerColliders=[]) {
           de=hemSolver.spec.crease*hemSolver.spec.creaseScale*gather*a*ridge;
           if(Math.abs(de)>creaseAmp)creaseAmp=Math.abs(de);
         }
-        arr[j]=rest[j]+ox+nx[i]*de;
-        arr[j+1]=rest[j+1]+oy+.055*Math.abs(ox+oz);
-        arr[j+2]=rest[j+2]+oz+nz[i]*de;
+        const c=Math.cos(theta[i]),w2=weights[i]*weights[i];
+        const swing=stride*w2*(.0135*c+.004),rise=Math.max(0,stride*c)*w2*.012;
+        arr[j]=rest[j]+ox+nx[i]*de+sway*w2*.006;
+        arr[j+1]=rest[j+1]+oy+.055*Math.abs(ox+oz)+rise;
+        arr[j+2]=rest[j+2]+oz+nz[i]*de+swing;
       }
       if(contact){contact.apply(piece,attr);}
       if(mesh.userData.sampleGarment)mesh.geometry.computeVertexNormals();
       attr.needsUpdate=true;
+    }
+    // The hood: its mouth stays sewn to the neckline, its crown lags and bobs.
+    if(hoodSolver&&hoodPieces.length&&live){
+      for(const piece of hoodPieces){
+        const attr=piece.mesh.geometry.attributes.position;
+        const uv=piece.mesh.geometry.attributes.uv;
+        const arr=attr.array;
+        for(let i=0;i<arr.length/3;i++){
+          const j=i*3;
+          const vv=clamp(uv?1-uv.getY(i):0,0,1);
+          const b=vv*9,r=Math.min(9,b|0),f=b-r;
+          const ox=hoodSolver.at(r,f,0),oy=hoodSolver.at(r,f,1),oz=hoodSolver.at(r,f,2);
+          const w2=vv*vv;
+          arr[j]=piece.rest[j]+ox+sway*w2*.004;
+          arr[j+1]=piece.rest[j+1]+oy+Math.max(0,stride)*w2*.004+Math.abs(oy)*.35;
+          arr[j+2]=piece.rest[j+2]+oz+stride*w2*.006;
+        }
+        attr.needsUpdate=true;
+        piece.mesh.geometry.computeVertexNormals();
+      }
     }
     materials.forEach(m=>{m.wireframe=!!options.wireframe;});
   }
@@ -1244,10 +1361,11 @@ export function attachSample(body,initial={},lowerColliders=[]) {
     },
     get hemRise(){return contact?.rise||0;},
     get secondary(){return {hem:hemSolver?hemSolver.hem:0,peak:hemSolver?hemSolver.peak:0,
-      sleeve:sleeveSolvers.reduce((m,s)=>Math.max(m,s.peak),0),crease:creaseAmp};},
+      sleeve:sleeveSolvers.reduce((m,s)=>Math.max(m,s.peak),0),
+      hood:hoodSolver?hoodSolver.peak:0,crease:creaseAmp};},
     get probe(){return probePieces.map(p=>p.index.map(i=>{
       const a=p.mesh.geometry.attributes.position.array;return [a[i*3],a[i*3+1],a[i*3+2]];}));},
-    resetCloth(){hemSolver?.reset();hemSamples=0;for(const s of sleeveSolvers)s.reset();
+    resetCloth(){hemSolver?.reset();hoodSolver?.reset();hemSamples=0;neckSamples=0;for(const s of sleeveSolvers)s.reset();
       for(const s of sleeveState)s.samples=0;swayX=swayZ=0;},
     dispose(){
     disposed=true;revision++;clear();

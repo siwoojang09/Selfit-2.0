@@ -1,16 +1,16 @@
 import {setFittingLayers} from './clothing-layers.mjs';
 import * as THREE from './vendor/three.module.js';
-import { weaveMapsFor, denimMapsFor, loadTwillField, applySheen, luminanceField, reliefNormals, reliefRoughness } from './fabric-pbr.mjs?v=2026-11-27q';
-import { attachSample } from './sample-garment.mjs?v=2026-11-27q';
-import { createWardrobe } from './wardrobe.mjs?v=2026-11-30waist3';
-import { projectWardrobe, garmentColors } from './projection.mjs?v=2026-11-27q';
-import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
-import {wearer} from './hoodie-fit.mjs?v=2026-11-27q';
+import { weaveMapsFor, denimMapsFor, loadTwillField, applySheen, luminanceField, reliefNormals, reliefRoughness } from './fabric-pbr.mjs?v=2026-11-30hood';
+import { attachSample } from './sample-garment.mjs?v=2026-11-30hood';
+import { createWardrobe } from './wardrobe.mjs?v=2026-11-30hood';
+import { projectWardrobe, garmentColors } from './projection.mjs?v=2026-11-30hood';
+import {pantsFit} from './pants-fit.mjs?v=2026-11-30hood';
+import {wearer} from './hoodie-fit.mjs?v=2026-11-30hood';
 import { makeMannequin } from './mannequin.mjs?v=2026-11-29layers';
 import { loadGarmentAsset, peekGarment, hasPhotoGarment } from './photo-denim.mjs?v=2026-11-29wide';
 import { hasOwnMeshPants } from './asset-pants.mjs?v=2026-11-29wide';
-import { loadHoodieAsset, peekHoodieAsset, hasPhotoHoodie } from './photo-hoodie.mjs?v=2026-11-27q';
-import { loadTopAsset, peekTopAsset, hasPhotoTop } from './photo-top.mjs?v=2026-11-27q';
+import { loadHoodieAsset, peekHoodieAsset, hasPhotoHoodie } from './photo-hoodie.mjs?v=2026-11-30hood';
+import { loadTopAsset, peekTopAsset, hasPhotoTop } from './photo-top.mjs?v=2026-11-30hood';
 import { createSoftwareRenderer } from './software.mjs?v=2026-11-29layers';
 
 const limit = THREE.MathUtils.clamp;

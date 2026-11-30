@@ -10,7 +10,7 @@
 // in width changes the whole tube, not one panel, so the silhouette keeps the file's
 // own proportions. There is no cloth solver and no secondary motion, because the shell
 // has no rest pattern to fold from.
-import { pantsFit } from './pants-fit.mjs?v=2026-11-27q';
+import { pantsFit } from './pants-fit.mjs?v=2026-11-30hood';
 import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-11-29wide';
 
 // The ids whose garment is a finished mesh rather than a photograph on a pattern.
