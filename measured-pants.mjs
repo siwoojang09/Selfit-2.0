@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30hood2';
-import {pantsFit} from './pants-fit.mjs?v=2026-11-30hood2';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-30hood2';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30hood3';
+import {pantsFit} from './pants-fit.mjs?v=2026-11-30hood3';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-30hood3';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30hood2';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30hood3';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;

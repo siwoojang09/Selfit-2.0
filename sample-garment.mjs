@@ -1,11 +1,11 @@
 // Panel dimensions are expressed in metres; the catalog records retail flat-lay measurements in centimetres.
 import * as T from './vendor/three.module.js';
-import {createGarmentContact} from './garment-contact.mjs?v=2026-11-30hood2';
-import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-11-30hood2';
-import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-11-30hood2';
-import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-11-30hood2';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-30hood2';
-import {pieceKey} from './photo-hoodie.mjs?v=2026-11-30hood2';
+import {createGarmentContact} from './garment-contact.mjs?v=2026-11-30hood3';
+import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-11-30hood3';
+import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-11-30hood3';
+import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-11-30hood3';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-30hood3';
+import {pieceKey} from './photo-hoodie.mjs?v=2026-11-30hood3';
 
 const tau=2*Math.PI;
 // Secondary motion is solved on short chains of bands: the bodice hem and each
@@ -986,7 +986,7 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       // the sleeve hangs from the shoulder point instead of from under it: with
       // the joint left where the rig has it, the body's shoulder shelf hangs
       // over the top of the sleeve and reads as a flap.
-      const dropX=armhole?clamp(Math.abs(armhole[0])-.18,0,.14):fit?.016:0;
+      const dropX=armhole?clamp(Math.abs(armhole[0])-.18,0,.14):fit?-.004:0;
       // A work jacket's sleeve is roomy but not a cape: the chest allowance must not
       // also inflate the arm, or the shoulder becomes a wing.
       // The sleeve's top row is the cloth that wraps over the shoulder: it has to
@@ -1015,7 +1015,7 @@ export function attachSample(body,initial={},lowerColliders=[]) {
         // a ring. The old table stepped up again in the forearm (a 6 mm bump a
         // hand's width above the cuff), and the light laid that step across the
         // arm as a hard band.
-        [[0,.026,.029],[.014,.038,.042],[.032,.046,.050],[.070,.052,.055],
+        [[0,.016,.018],[.014,.034,.037],[.032,.044,.047],[.070,.051,.054],
         [.14,.057,.061],[.26,.055,.059],[.40,.051,.055],[.54,.048,.052],
         [.68,.046,.049],[.80,.044,.047],[.89,.042,.044],[.908,.038,.040],
         [.92,.034,.036],[1,.032,.034]];

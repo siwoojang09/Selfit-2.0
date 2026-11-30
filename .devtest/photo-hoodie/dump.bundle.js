@@ -13430,7 +13430,7 @@
   };
   "undefined" != typeof __THREE_DEVTOOLS__ && __THREE_DEVTOOLS__.dispatchEvent(new CustomEvent("register", { detail: { revision: t } })), "undefined" != typeof window && (window.__THREE__ ? console.warn("WARNING: Multiple instances of Three.js being imported.") : window.__THREE__ = t);
 
-  // garment-contact.mjs?v=2026-11-30hood
+  // garment-contact.mjs?v=2026-11-30hood2
   var tau = Math.PI * 2;
   var directions = 32;
   var sectors = 64;
@@ -13541,7 +13541,7 @@
     } };
   }
 
-  // body-sections-data.mjs?v=2026-11-30hood
+  // body-sections-data.mjs?v=2026-11-30hood2
   var sections = {
     female: [
       [322.4, 173.8, 90.6, 1710.9, 173.8, 174.9, 177, 180.1, 185.4, 191.7, 201.2, 212.8, 227.6, 244.4, 263.4, 278.1, 288.7, 296, 301.3, 306.6, 310.8, 316.1, 319.2, 322.4, 323.4, 323.4, 317.1, 309.7, 296, 281.3, 267.6, 246.5, 227.6, 212.8, 201.2, 191.7, 185.4, 180.1, 177, 174.9, 173.8],
@@ -13732,7 +13732,7 @@
   };
   var sectionBase = { female: 0.6243, male: 0.6655 };
 
-  // fit-body-sections.mjs?v=2026-11-30hood
+  // fit-body-sections.mjs?v=2026-11-30hood2
   function sectionSample(rows, base, y2) {
     const index = Math.max(0, Math.min(rows.length - 1, (y2 - base) * 100));
     const lower = Math.floor(index);
@@ -13787,7 +13787,7 @@
   }
   var widths = { female: knots(widthKnots.female), male: knots(widthKnots.male) };
 
-  // hoodie-fit.mjs?v=2026-11-30hood
+  // hoodie-fit.mjs?v=2026-11-30hood2
   var tau2 = 2 * Math.PI;
   var clamp2 = (x2, a2, b2) => Math.min(b2, Math.max(a2, x2));
   var mix2 = (a2, b2, t2) => a2 + (b2 - a2) * t2;
@@ -13929,7 +13929,7 @@
     } };
   }
 
-  // fabric-pbr.mjs?v=2026-11-30hood
+  // fabric-pbr.mjs?v=2026-11-30hood2
   var tau3 = Math.PI * 2;
   var clamp3 = (v2, low, high) => v2 < low ? low : v2 > high ? high : v2;
   var wrapIndex = (i2, n2) => {
@@ -14068,7 +14068,7 @@
     return material;
   }
 
-  // hoodie-textile.mjs?v=2026-11-30hood
+  // hoodie-textile.mjs?v=2026-11-30hood2
   var import_meta = {};
   var textiles = {
     knit: {
@@ -14157,7 +14157,7 @@
     });
   }
 
-  // hoodie-finishes.mjs?v=2026-11-30hood
+  // hoodie-finishes.mjs?v=2026-11-30hood2
   var tau4 = Math.PI * 2;
   var lerp = Qn.lerp;
   function shifted(p2, a2, offset) {
@@ -14279,7 +14279,7 @@
     slider(0.979, 1, true);
   }
 
-  // cloth-dynamics.mjs?v=2026-11-30hood
+  // cloth-dynamics.mjs?v=2026-11-30hood2
   var clamp4 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var fixedStep = 1 / 120;
   var accelerationLimit = 26;
@@ -14451,7 +14451,7 @@
   var _q = new Ii();
   var _identityMatrix = new cr();
 
-  // photo-hoodie.mjs?v=2026-11-30hood
+  // photo-hoodie.mjs?v=2026-11-30hood2
   function pieceKey(name) {
     return String(name || "").toLowerCase().replace(/[^a-z]/g, "");
   }
@@ -15387,7 +15387,7 @@
         };
         const { shoulder: joint, elbow } = arms[armIndex], sign = armIndex === 0 ? -1 : 1;
         const armhole = workjacket && pattern ? pattern.point(0.115, Math.PI / 2) : null;
-        const dropX = armhole ? clamp5(Math.abs(armhole[0]) - 0.18, 0, 0.14) : fit ? 0.016 : 0;
+        const dropX = armhole ? clamp5(Math.abs(armhole[0]) - 0.18, 0, 0.14) : fit ? -4e-3 : 0;
         const mount = group(joint), cap = armhole ? armhole[1] - anatomy.base.shoulderY - 0.03 - sleeveHang : puffer ? -0.05 : fit ? shoulderRise * 0.1 + 2e-3 : long ? 0.014 : 0.017, loose = workjacket ? clamp5(chest / 60, 0.95, 1.08) : clamp5(chest / 58, 0.84, 1.12);
         if (dropX) mount.position.x = sign * dropX;
         if (fit) mount.scale.set(1 / torso.scale.x, 1, 1 / torso.scale.z);
@@ -15416,10 +15416,10 @@
           // hand's width above the cuff), and the light laid that step across the
           // arm as a hard band.
           [
-            [0, 0.026, 0.029],
-            [0.014, 0.038, 0.042],
-            [0.032, 0.046, 0.05],
-            [0.07, 0.052, 0.055],
+            [0, 0.016, 0.018],
+            [0.014, 0.034, 0.037],
+            [0.032, 0.044, 0.047],
+            [0.07, 0.051, 0.054],
             [0.14, 0.057, 0.061],
             [0.26, 0.055, 0.059],
             [0.4, 0.051, 0.055],
