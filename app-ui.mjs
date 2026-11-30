@@ -3,8 +3,8 @@
 // fit compare · 3D try-on link · closet · my page.
 import {builtins,garmentTypes,measurementFields,pantsMeasurementFields} from './catalog-data.mjs?v=2026-11-29wide';
 import {products as sampleProducts,recommend,compareSize} from './fit-matches.mjs?v=2026-11-27s';
-import {listReferences,saveReference} from './reference-store.mjs?v=2026-12-01hood5';
-import {openRegistration} from './register-fit.mjs?v=2026-12-01hood5';
+import {listReferences,saveReference} from './reference-store.mjs?v=2026-12-01hood6';
+import {openRegistration} from './register-fit.mjs?v=2026-12-01hood6';
 import {setSiteNav} from './site-nav.mjs?v=2026-11-28a';
 import {byId as storeCatalog,matchesShopQuery} from './shop-data.mjs?v=2026-11-29wide';
 import {readCart,writeCart,addCartItem} from './shop-cart.mjs?v=2026-11-28a';

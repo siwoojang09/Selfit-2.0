@@ -1,11 +1,11 @@
 // Panel dimensions are expressed in metres; the catalog records retail flat-lay measurements in centimetres.
 import * as T from './vendor/three.module.js';
-import {createGarmentContact} from './garment-contact.mjs?v=2026-12-01hood5';
-import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-12-01hood5';
-import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-12-01hood5';
-import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-12-01hood5';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-01hood5';
-import {pieceKey} from './photo-hoodie.mjs?v=2026-12-01hood5';
+import {createGarmentContact} from './garment-contact.mjs?v=2026-12-01hood6';
+import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-12-01hood6';
+import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-12-01hood6';
+import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-12-01hood6';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-01hood6';
+import {pieceKey} from './photo-hoodie.mjs?v=2026-12-01hood6';
 
 const tau=2*Math.PI;
 // Secondary motion is solved on short chains of bands: the bodice hem and each
@@ -487,8 +487,8 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       // seam running from the crown to the point. Worn down, the front of that
       // loop is what the garment shows behind the neck.
       const hoodCrown=.095;        // the crown, above the neckline
-      const hoodPointDepth=.112;   // the point, below it
-      const hoodHalfWidth=.158;    // half the mouth across: some 31 cm of cloth
+      const hoodPointDepth=.122;   // the point, below it
+      const hoodHalfWidth=.170;    // half the mouth across: some 33 cm of cloth
       const hoodHalfDepth=.054;    // half the mouth front to back
       const hoodRim=a=>{
         const e=Math.abs(Math.sin(a));

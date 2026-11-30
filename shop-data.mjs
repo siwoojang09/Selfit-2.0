@@ -1,5 +1,5 @@
 import {builtins} from './catalog-data.mjs?v=2026-11-29wide';
-import {products} from './fit-matches.mjs?v=2026-12-01hood5';
+import {products} from './fit-matches.mjs?v=2026-12-01hood6';
 
 const storefront = {
   'KC9315': 'https://www.musinsa.com/products/5329359',

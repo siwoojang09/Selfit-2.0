@@ -1,10 +1,10 @@
-import {denimPresets,denimProperties} from './denim-physics.mjs?v=2026-12-01hood5';
+import {denimPresets,denimProperties} from './denim-physics.mjs?v=2026-12-01hood6';
 import {setSiteNav} from './site-nav.mjs?v=2026-11-28a';
-import {openGarmentImport} from './garment-import.mjs?v=2026-12-01hood5';
-import {products as feedProducts} from './fit-matches.mjs?v=2026-12-01hood5';
-import {pantsFit} from './pants-fit.mjs?v=2026-12-01hood5';
-import {getReference,listReferences} from './reference-store.mjs?v=2026-12-01hood5';
-import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-12-01hood5';
+import {openGarmentImport} from './garment-import.mjs?v=2026-12-01hood6';
+import {products as feedProducts} from './fit-matches.mjs?v=2026-12-01hood6';
+import {pantsFit} from './pants-fit.mjs?v=2026-12-01hood6';
+import {getReference,listReferences} from './reference-store.mjs?v=2026-12-01hood6';
+import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-12-01hood6';
 import {adidas,builtins,measurementFields,pantsMeasurementFields,garmentTypes,listSamples,saveSample,removeSample,readProductPhoto} from './catalog-data.mjs?v=2026-11-29wide';
 setSiteNav('fitting',{page:'fitting'});
 const $=id=>document.getElementById(id);
