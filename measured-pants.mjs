@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30waist';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-11-30waist2';
 import {pantsFit} from './pants-fit.mjs?v=2026-11-27q';
 import {createRowSolver} from './cloth-dynamics.mjs?v=2026-11-27q';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30waist';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-11-30waist2';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -129,13 +129,10 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     const none=()=>0;
     const mesh=body?.anatomy?.mesh, array=mesh?.geometry?.attributes?.position;
     if(!array||!body.legs||body.legs.length<3)return none;
-    // The band is laid down in the rig's own space: every row above the fork
-    // carries the hip joints' offset from the pattern's nominal 0.93 m, so the
-    // section drawn at the top edge belongs 5 cm lower on the body than the drop
-    // it was cut from. The skin is read where the cloth hangs.
-    const frameY=(body.legs[0].a.y+body.legs[2].a.y)*.5-.93;
-    const frameX=(body.legs[0].a.x+body.legs[2].a.x)*.5;
-    const frameZ=(body.legs[0].a.z+body.legs[2].a.z)*.5;
+    // The pattern is cut and drawn on the rig's own standing frame, which is the
+    // pose a build happens in, so the scan is read at the pattern's own heights
+    // and about its own axis.
+    const frameY=0, frameX=0, frameZ=0;
     const samples=64, heights=[.004,-.006,-.018,-.030,-.042];
     // Corners of the scan inside the band's height, as (angle, radius) about the
     // body's own axis, one bin per spoke.
@@ -630,6 +627,9 @@ export function makeMeasuredPants(T,group,body,mat,opts){
 
   // ---- assemble -----------------------------------------------------------
   const restAnchors=body.legs.map(leg=>({a:leg.a.clone(),b:leg.b.clone()}));
+  const restHipX=(restAnchors[0].a.x+restAnchors[2].a.x)*.5;
+  const restHipY=(restAnchors[0].a.y+restAnchors[2].a.y)*.5;
+  const restHipZ=(restAnchors[0].a.z+restAnchors[2].a.z)*.5;
   const levels=96;
   const kneeAt=(waistY-(hipJoint-kneeFromHip))*sy;
   const hipAt=(waistY-hipJoint)*sy+.045;
@@ -858,7 +858,13 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     const live=opt.clothPhysics!==false;
     const a=body.legs[0].a,b=body.legs[2].a;
     const axis=Math.atan2(b.z-a.z,b.x-a.x),cs=Math.cos(axis),sn=Math.sin(axis);
-    const hipX=(a.x+b.x)*.5,hipZ=(a.z+b.z)*.5,hipY=(a.y+b.y)*.5-.93;
+    // The pattern's rows are cut on the rig's own frame, so a row is placed where
+    // it was cut plus however far the pelvis has travelled from its rest pose.
+    // Adding the pelvis's absolute position again dropped every row above the
+    // fork by the 5 cm between the rig's hip joint and the pattern's nominal
+    // 0.93 m, which drew the waistband lower than the body section it was cut
+    // from, so a size's waist cut no longer sat where its own tape fits.
+    const hipX=(a.x+b.x)*.5-restHipX,hipZ=(a.z+b.z)*.5-restHipZ,hipY=(a.y+b.y)*.5-restHipY;
     hem=0;peak=0;creaseAmp=0;kneeBend=0;hemSpeed=0;kneeDisplacement=0;
     for(const leg of legs){
       const {i,pieces,frames,solver,target,ripple}=leg;

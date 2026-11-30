@@ -1,4 +1,4 @@
-import {denimPresets,denimProperties} from './denim-physics.mjs?v=2026-11-30waist';
+import {denimPresets,denimProperties} from './denim-physics.mjs?v=2026-11-30waist2';
 import {setSiteNav} from './site-nav.mjs?v=2026-11-28a';
 import {openGarmentImport} from './garment-import.mjs?v=2026-11-27q';
 import {products as feedProducts} from './fit-matches.mjs?v=2026-11-27q';
