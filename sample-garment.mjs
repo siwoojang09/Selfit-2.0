@@ -1,11 +1,11 @@
 // Panel dimensions are expressed in metres; the catalog records retail flat-lay measurements in centimetres.
 import * as T from './vendor/three.module.js';
-import {createGarmentContact} from './garment-contact.mjs?v=2026-12-01hood6';
-import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-12-01hood6';
-import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-12-01hood6';
-import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-12-01hood6';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-01hood6';
-import {pieceKey} from './photo-hoodie.mjs?v=2026-12-01hood6';
+import {createGarmentContact} from './garment-contact.mjs?v=2026-12-01hood7';
+import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-12-01hood7';
+import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-12-01hood7';
+import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-12-01hood7';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-01hood7';
+import {pieceKey} from './photo-hoodie.mjs?v=2026-12-01hood7';
 
 const tau=2*Math.PI;
 // Secondary motion is solved on short chains of bands: the bodice hem and each
@@ -590,11 +590,17 @@ export function attachSample(body,initial={},lowerColliders=[]) {
       // the rim through which the wearer's backdrop used to show. It hangs from
       // the pattern's own neckline — the frame height it used to hang from is the
       // 178 cm reference, and on a shorter wearer it floated above the collar.
-      panel(upper,rib,'Neck lining',4,48,(v,u)=>{
+      panel(upper,rib,'Neck lining',4,48,pattern?(v,u)=>{
         const a=Math.PI*.5+u*Math.PI,rim=hoodRim(a);
         const nx=Math.sin(a),nz=Math.cos(a);
         const neck=[nx*.062,topY+.010,nz*.056+.004];
         return [lerp(rim[0],neck[0],v),lerp(rim[1],neck[1],v),lerp(rim[2],neck[2],v)];
+      }:(v,u)=>{
+        // A drawn hood has its own mouth curtain; it only needs a ring of lining
+        // inside the binding, not the photographed hood's funnel.
+        const a=u*tau,c=Math.cos(a);
+        return [Math.sin(a)*lerp(.0575,.056,v),topY+.003-.030*Math.max(c,0)**2-.024*v,
+          Math.cos(a)*lerp(.0495,.048,v)+.0030];
       });
       for(const side of [-1,1]){
         if(pullover||workjacket) break;

@@ -13430,7 +13430,7 @@
   };
   "undefined" != typeof __THREE_DEVTOOLS__ && __THREE_DEVTOOLS__.dispatchEvent(new CustomEvent("register", { detail: { revision: t } })), "undefined" != typeof window && (window.__THREE__ ? console.warn("WARNING: Multiple instances of Three.js being imported.") : window.__THREE__ = t);
 
-  // garment-contact.mjs?v=2026-12-01hood6
+  // garment-contact.mjs?v=2026-12-01hood7
   var tau = Math.PI * 2;
   var directions = 32;
   var sectors = 64;
@@ -13541,7 +13541,7 @@
     } };
   }
 
-  // body-sections-data.mjs?v=2026-12-01hood6
+  // body-sections-data.mjs?v=2026-12-01hood7
   var sections = {
     female: [
       [322.4, 173.8, 90.6, 1710.9, 173.8, 174.9, 177, 180.1, 185.4, 191.7, 201.2, 212.8, 227.6, 244.4, 263.4, 278.1, 288.7, 296, 301.3, 306.6, 310.8, 316.1, 319.2, 322.4, 323.4, 323.4, 317.1, 309.7, 296, 281.3, 267.6, 246.5, 227.6, 212.8, 201.2, 191.7, 185.4, 180.1, 177, 174.9, 173.8],
@@ -13732,7 +13732,7 @@
   };
   var sectionBase = { female: 0.6243, male: 0.6655 };
 
-  // fit-body-sections.mjs?v=2026-12-01hood6
+  // fit-body-sections.mjs?v=2026-12-01hood7
   function sectionSample(rows, base, y2) {
     const index = Math.max(0, Math.min(rows.length - 1, (y2 - base) * 100));
     const lower = Math.floor(index);
@@ -13787,7 +13787,7 @@
   }
   var widths = { female: knots(widthKnots.female), male: knots(widthKnots.male) };
 
-  // hoodie-fit.mjs?v=2026-12-01hood6
+  // hoodie-fit.mjs?v=2026-12-01hood7
   var tau2 = 2 * Math.PI;
   var clamp2 = (x2, a2, b2) => Math.min(b2, Math.max(a2, x2));
   var mix2 = (a2, b2, t2) => a2 + (b2 - a2) * t2;
@@ -13929,7 +13929,7 @@
     } };
   }
 
-  // fabric-pbr.mjs?v=2026-12-01hood6
+  // fabric-pbr.mjs?v=2026-12-01hood7
   var tau3 = Math.PI * 2;
   var clamp3 = (v2, low, high) => v2 < low ? low : v2 > high ? high : v2;
   var wrapIndex = (i2, n2) => {
@@ -14068,7 +14068,7 @@
     return material;
   }
 
-  // hoodie-textile.mjs?v=2026-12-01hood6
+  // hoodie-textile.mjs?v=2026-12-01hood7
   var import_meta = {};
   var textiles = {
     knit: {
@@ -14157,7 +14157,7 @@
     });
   }
 
-  // hoodie-finishes.mjs?v=2026-12-01hood6
+  // hoodie-finishes.mjs?v=2026-12-01hood7
   var tau4 = Math.PI * 2;
   var lerp = Qn.lerp;
   function shifted(p2, a2, offset) {
@@ -14279,7 +14279,7 @@
     slider(0.979, 1, true);
   }
 
-  // cloth-dynamics.mjs?v=2026-12-01hood6
+  // cloth-dynamics.mjs?v=2026-12-01hood7
   var clamp4 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var fixedStep = 1 / 120;
   var accelerationLimit = 26;
@@ -14451,7 +14451,7 @@
   var _q = new Ii();
   var _identityMatrix = new cr();
 
-  // photo-hoodie.mjs?v=2026-12-01hood6
+  // photo-hoodie.mjs?v=2026-12-01hood7
   function pieceKey(name) {
     return String(name || "").toLowerCase().replace(/[^a-z]/g, "");
   }
@@ -15019,11 +15019,18 @@
           const a2 = u2 * tau5, c2 = Math.cos(a2), back = (1 - c2) * 0.5;
           return [Math.sin(a2) * lerp2(0.054, 0.081 + 0.035 * back, v3), 1.47 * KY - 0.037 * Math.max(c2, 0) ** 2 - 0.132 * back ** 2 * v3, Math.cos(a2) * lerp2(0.048, 0.061 + 0.05 * back, v3) - 0.02 * back * v3];
         });
-        panel(upper, rib, "Neck lining", 4, 48, (v3, u2) => {
+        panel(upper, rib, "Neck lining", 4, 48, pattern ? (v3, u2) => {
           const a2 = Math.PI * 0.5 + u2 * Math.PI, rim = hoodRim(a2);
           const nx = Math.sin(a2), nz = Math.cos(a2);
           const neck = [nx * 0.062, topY + 0.01, nz * 0.056 + 4e-3];
           return [lerp2(rim[0], neck[0], v3), lerp2(rim[1], neck[1], v3), lerp2(rim[2], neck[2], v3)];
+        } : (v3, u2) => {
+          const a2 = u2 * tau5, c2 = Math.cos(a2);
+          return [
+            Math.sin(a2) * lerp2(0.0575, 0.056, v3),
+            topY + 3e-3 - 0.03 * Math.max(c2, 0) ** 2 - 0.024 * v3,
+            Math.cos(a2) * lerp2(0.0495, 0.048, v3) + 3e-3
+          ];
         });
         for (const side of [-1, 1]) {
           if (pullover || workjacket) break;
