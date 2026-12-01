@@ -1,10 +1,11 @@
-import {denimPresets,denimProperties} from './denim-physics.mjs?v=2026-12-01hood7';
+import {denimPresets,denimProperties} from './denim-physics.mjs?v=2026-12-01gender1';
 import {setSiteNav} from './site-nav.mjs?v=2026-11-28a';
-import {openGarmentImport} from './garment-import.mjs?v=2026-12-01hood7';
-import {products as feedProducts} from './fit-matches.mjs?v=2026-12-01hood7';
-import {pantsFit} from './pants-fit.mjs?v=2026-12-01hood7';
-import {getReference,listReferences} from './reference-store.mjs?v=2026-12-01hood7';
-import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-12-01hood7';
+import {openGarmentImport} from './garment-import.mjs?v=2026-12-01gender1';
+import {products as feedProducts} from './fit-matches.mjs?v=2026-12-01gender1';
+import {pantsFit} from './pants-fit.mjs?v=2026-12-01gender1';
+import {getReference,listReferences} from './reference-store.mjs?v=2026-12-01gender1';
+import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-12-01gender1';
+import {resolveGender,genderName} from './gender-pref.mjs?v=2026-12-01gender1';
 import {adidas,builtins,measurementFields,pantsMeasurementFields,garmentTypes,listSamples,saveSample,removeSample,readProductPhoto} from './catalog-data.mjs?v=2026-11-29wide';
 setSiteNav('fitting',{page:'fitting'});
 const $=id=>document.getElementById(id);
@@ -33,7 +34,7 @@ const paths={
 const icon=name=>'<svg aria-hidden="true" class="ico" viewBox="0 0 24 24">'+paths[name]+'</svg>';
 for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-let samples=[],selected=null,size='',scope='all',filter='all',brand='ALL',query='',avatar='female',bottom='none',lowerFabric='linen',wire=false,playing=false,ready=false,loader=null,applied={},upper=null,toastTimer,loadError='';
+let samples=[],selected=null,size='',scope='all',filter='all',brand='ALL',query='',avatar=resolveGender(),bottom='none',lowerFabric='linen',wire=false,playing=false,ready=false,loader=null,applied={},upper=null,toastTimer,loadError='';
 let pants=null,activePants=null,activeTop=null,referenceSamples=[];
 const isPants=()=>selected?.type==='pants';
 const fieldsFor=type=>type==='pants'?pantsMeasurementFields:measurementFields;
@@ -42,7 +43,6 @@ const fieldsFor=type=>type==='pants'?pantsMeasurementFields:measurementFields;
 const fittingView=()=>isPants()?'pants':'front';
 let bodyOnly=window.location.hash==='#body',studyGrid=true;
 let poseWalk=false,loop=true,tickId=0,cameraView=bodyOnly?'study':'front';
-if(bodyOnly)avatar='male';
 const bodyInputsByModel={female:null,male:null};
 const bodyFields={height:'키',chest:'가슴둘레',waist:'허리둘레',hip:'엉덩이둘레'};
 const fmt=n=>Number(n.toFixed(1)).toString();
@@ -280,14 +280,14 @@ function renderFitReport(hemLift=0){
   const w=currentWearer();
   if(isPants()){
     const f=pantsFit(measures(),avatar,bodyInputsByModel[avatar]);
-    $('bodySummary').textContent=(bodyInputsByModel[avatar]?'입력한 체형':'기본 '+(avatar==='male'?'남성':'여성')+' 모델')+' · 키 '+fmt(w.height)+' cm · 허리 '+fmt(w.waist)+' cm · 엉덩이 '+fmt(w.hip)+' cm';
-    const stats=[['허리둘레 여유',signed(f.waistEase)+' cm',f.waistEase<0?'몸의 허리둘레보다 작음':'바지 허리둘레 − 몸 허리둘레',Math.min(1,Math.abs(f.waistEase)/16),f.waistEase<0?'tight':'good'],['엉덩이둘레 여유',signed(f.hipEase)+' cm',f.hipEase<0?'몸의 엉덩이둘레보다 작음':'바지 엉덩이둘레 − 몸 엉덩이둘레',Math.min(1,Math.abs(f.hipEase)/18),f.hipEase<0?'tight':'good'],['밑단에 모이는 길이',fmt(f.stack)+' cm','신발에 닿으며 접히는 길이 추정',Math.min(1,f.stack/12),'neutral']];
+    $('bodySummary').textContent=(bodyInputsByModel[avatar]?'입력한 체형':'기본 '+genderName(avatar)+' 모델')+' · 키 '+fmt(w.height)+' cm · 허리 '+fmt(w.waist)+' cm · 엉덩이 '+fmt(w.hip)+' cm';
+    const stats=[['허리둘레 여유',signed(f.waistEase)+' cm',f.waistEase<0?'몸의 허리둘레보다 작음':'바지 허리둘레 − 몸 허리둘레',Math.min(1,Math.abs(f.waistEase)/16),f.waistEase<0?'tight':'good'],['엉덩이둘레 여유',signed(f.hipEase)+' cm',f.hipEase<0?'몸의 엉덩이둘레보다 작음':'바지 엉덩이둘레 − 몸 엉덩이둘레',Math.min(1,Math.abs(f.hipEase)/18),f.hipEase<0?'tight':'good'],['밑단이 바닥에 모이는 길이',fmt(f.stack)+' cm','총장이 다리보다 길어 바닥에 접히는 길이',Math.min(1,f.stack/12),'neutral']];
     $('fitNumbers').innerHTML=reportCells(stats);
     $('fitHem').textContent='펴진 밑단 예상 위치 · 발목 '+(f.ankleOffset<0?'위 ':'아래 ')+fmt(Math.abs(f.ankleOffset))+' cm'+(f.waistEase<0||f.hipEase<0?' · 실측상 둘레가 부족해 실제로 잠그기 어려울 수 있습니다.':'');
     return;
   }
   const f=hoodieFit(measures(),w);
-  $('bodySummary').textContent=(bodyInputsByModel[avatar]?'입력한 치수':'기본 '+(avatar==='male'?'남성':'여성')+' 모델')+' · 키 '+fmt(w.height)+' cm · 가슴둘레 '+fmt(w.chest)+' cm';
+  $('bodySummary').textContent=(bodyInputsByModel[avatar]?'입력한 치수':'기본 '+genderName(avatar)+' 모델')+' · 키 '+fmt(w.height)+' cm · 가슴둘레 '+fmt(w.chest)+' cm';
   const easeTone=f.ease<0?'tight':f.ease>28?'good':'neutral';
   $('fitNumbers').innerHTML=reportCells([
     ['가슴둘레 여유',signed(f.ease)+' cm',f.fitLabel,Math.min(1,Math.abs(f.ease)/40),easeTone],
@@ -379,7 +379,6 @@ function sync(){
   $('play').querySelector('i').innerHTML=icon(playing?'pause':'play');
   $('play').querySelector('span').textContent=playing?'일시정지':'보행 시뮬레이션';
   $('play').setAttribute('aria-pressed',playing);
-  document.querySelectorAll('[data-model]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.model===avatar));
 }
 function options(){
   const outfit=bottom==='shorts'?'casual':bottom==='slacks'?'tailored':'classic';
@@ -442,11 +441,15 @@ $('sizes').onclick=e=>{
   const btn=e.target.closest('[data-size]');
   if(btn&&selected)setGarmentSize(isPants()?'bottom':'top',btn.dataset.size);
 };
-document.querySelector('.gender').onclick=e=>{
-  const b=e.target.closest('[data-model]');
-  if(!b||avatar===b.dataset.model)return;
-  avatar=b.dataset.model;renderWorn();renderFitReport();renderSizeDock();apply();
-};
+// The avatar is the one picked in the app's onboarding (마이페이지 › 프로필 편집),
+// so the fitting room has no model switch of its own. A link may still name one
+// with ?gender= for testing or for a shared single-model view.
+window.addEventListener('storage',event=>{
+  if(event.key!=='selfit-app-v1'||event.newValue===event.oldValue)return;
+  const next=resolveGender();
+  if(next===avatar)return;
+  avatar=next;renderWorn();renderFitReport();renderSizeDock();apply();
+});
 function tick(){
   tickId=0;
   if(!playing)return;
@@ -476,7 +479,7 @@ $('measureTable').onclick=()=>{
   const measureFields=fieldsFor(selected.type);
   modal(selected.name+' 실측표','<p>'+esc(selected.source)+' · 단위 cm</p><div class="table-wrap"><table><thead><tr><th>사이즈</th>'+measureFields.map(([,label])=>'<th>'+label+'</th>').join('')+'</tr></thead><tbody>'+selected.sizes.map(m=>'<tr class="'+(size===m.label?'current':'')+'"><th scope="row">'+esc(m.label)+'</th>'+measureFields.map(([k])=>'<td>'+(m[k]??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>'+(isPants()?'허리·엉덩이·허벅지·밑단은 옷을 평평하게 놓고 잰 단면 너비입니다.':'가슴과 밑단은 옷을 평평하게 놓고 잰 단면 너비입니다.')+' — 표시는 미제공 치수입니다.</p>');
 };
-$('guide').onclick=()=>modal('드레싱룸 이용 가이드','<dl class="help"><dt>샘플 입어보기</dt><dd>옷장에서 샘플을 고르고 사이즈를 바꿔 보세요. 신체 치수에서 키와 가슴·허리·엉덩이둘레를 적용하면 그 몸에 맞춰 다시 입습니다.</dd><dt>3D 화면 조작</dt><dd>3D 화면을 한 손가락으로 밀거나 마우스로 드래그하면 모델이 회전합니다. 두 손가락을 벌리거나 오므리면 확대·축소되고, 두 손가락을 함께 움직이면 화면 속 위치를 옮길 수 있습니다. 마우스 휠로도 확대·축소할 수 있습니다.</dd><dt>옷장 찾기</dt><dd>분류(아우터·상의·하의)와 브랜드 칩으로 좁히고, 검색창에는 상품명·브랜드·품번을 넣습니다. 카드의 하트는 이 브라우저의 위시리스트에 담깁니다.</dd><dt>3D 체형</dt><dd>3D 체형을 누르면 기본 피팅복을 입고 팔을 벌린 인체 모델을 볼 수 있습니다. 드래그해 회전하거나 보행을 재생하세요. 착장을 누르면 같은 모델에 선택한 옷을 다시 입힙니다.</dd><dt>3D 착장</dt><dd>모든 샘플은 실물 사진에서 뜬 원단과 그래픽으로 3D에 입혀집니다. 사이즈를 바꾸면 같은 사진의 결이 그 사이즈 패턴에 다시 깔리고, 보행하면 밑단과 소매가 흔들립니다.</dd><dt>실제 옷 등록</dt><dd>정면 사진과 상품명을 입력한 뒤 의류 유형을 선택하세요. 바지는 총장·허리단면·엉덩이단면·허벅지단면·밑위·밑단단면을, 상의는 총장·어깨너비·가슴단면·소매길이를 cm로 입력합니다. 사진은 단색 배경에서 바르게 펼친 모습이 좋습니다.</dd><dt>샘플 보관</dt><dd>직접 등록한 사진과 실측은 이 브라우저의 내 샘플에 저장됩니다. 정확한 핏을 검증하려면 앞·뒤 패턴, 원단의 두께·무게·신축성과 실제 피팅 모델의 신체 치수가 추가로 필요합니다.</dd></dl>');
+$('guide').onclick=()=>modal('드레싱룸 이용 가이드','<dl class="help"><dt>샘플 입어보기</dt><dd>옷장에서 샘플을 고르고 사이즈를 바꿔 보세요. 신체 치수에서 키와 가슴·허리·엉덩이둘레를 적용하면 그 몸에 맞춰 다시 입습니다.</dd><dt>3D 화면 조작</dt><dd>3D 화면을 한 손가락으로 밀거나 마우스로 드래그하면 모델이 회전합니다. 두 손가락을 벌리거나 오므리면 확대·축소되고, 두 손가락을 함께 움직이면 화면 속 위치를 옮길 수 있습니다. 마우스 휠로도 확대·축소할 수 있습니다.</dd><dt>옷장 찾기</dt><dd>분류(아우터·상의·하의)와 브랜드 칩으로 좁히고, 검색창에는 상품명·브랜드·품번을 넣습니다. 카드의 하트는 이 브라우저의 위시리스트에 담깁니다.</dd><dt>피팅 모델</dt><dd>앱 처음 화면에서 고른 성별의 아바타로 입습니다. 바꾸려면 앱의 <a href="index.html#mypage">마이페이지 › 프로필 편집</a>에서 성별을 다시 고르세요. 바지는 같은 사이즈라면 어느 아바타에서든 실측 총장 그대로 입혀져, 키가 작은 쪽은 그만큼 밑단이 더 내려옵니다.</dd><dt>3D 체형</dt><dd>3D 체형을 누르면 기본 피팅복을 입고 팔을 벌린 인체 모델을 볼 수 있습니다. 드래그해 회전하거나 보행을 재생하세요. 착장을 누르면 같은 모델에 선택한 옷을 다시 입힙니다.</dd><dt>3D 착장</dt><dd>모든 샘플은 실물 사진에서 뜬 원단과 그래픽으로 3D에 입혀집니다. 사이즈를 바꾸면 같은 사진의 결이 그 사이즈 패턴에 다시 깔리고, 보행하면 밑단과 소매가 흔들립니다.</dd><dt>실제 옷 등록</dt><dd>정면 사진과 상품명을 입력한 뒤 의류 유형을 선택하세요. 바지는 총장·허리단면·엉덩이단면·허벅지단면·밑위·밑단단면을, 상의는 총장·어깨너비·가슴단면·소매길이를 cm로 입력합니다. 사진은 단색 배경에서 바르게 펼친 모습이 좋습니다.</dd><dt>샘플 보관</dt><dd>직접 등록한 사진과 실측은 이 브라우저의 내 샘플에 저장됩니다. 정확한 핏을 검증하려면 앞·뒤 패턴, 원단의 두께·무게·신축성과 실제 피팅 모델의 신체 치수가 추가로 필요합니다.</dd></dl>');
 function denimPropertyDetails(){
   const profile=denimProperties(physics.denimPreset,pants?.fabricProperties);
   const names={gsm:'면적당 무게 (g/m²)',warp:'세로 인장 유연도 (m/N)',weft:'가로 인장 유연도 (m/N)',

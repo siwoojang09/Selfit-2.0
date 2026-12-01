@@ -3,11 +3,12 @@
 // fit compare · 3D try-on link · closet · my page.
 import {builtins,garmentTypes,measurementFields,pantsMeasurementFields} from './catalog-data.mjs?v=2026-11-29wide';
 import {products as sampleProducts,recommend,compareSize} from './fit-matches.mjs?v=2026-11-27s';
-import {listReferences,saveReference} from './reference-store.mjs?v=2026-12-01hood7';
-import {openRegistration} from './register-fit.mjs?v=2026-12-01hood7';
+import {listReferences,saveReference} from './reference-store.mjs?v=2026-12-01gender1';
+import {openRegistration} from './register-fit.mjs?v=2026-12-01gender1';
 import {setSiteNav} from './site-nav.mjs?v=2026-11-28a';
 import {byId as storeCatalog,matchesShopQuery} from './shop-data.mjs?v=2026-11-29wide';
 import {readCart,writeCart,addCartItem} from './shop-cart.mjs?v=2026-11-28a';
+import {GENDERS,AVATARS,genderName} from './gender-pref.mjs?v=2026-12-01gender1';
 
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -54,7 +55,7 @@ const icon=(n,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden
 /* data */
 const STATE_KEY='selfit-app-v1';
 const defaults=()=>({onboarded:false,styles:[],saved:[],cart:[],chat:[],sizes:{},compareRef:{},compareField:{},
-  shopCat:'all',shopQuery:'',profile:{name:'',height:174.5,gender:'male'}});
+  shopCat:'all',shopQuery:'',profile:{name:'',height:AVATARS.female.height,gender:'female'}});
 let state=defaults();
 try{
   const stored=JSON.parse(localStorage.getItem(STATE_KEY)||'null');
@@ -191,8 +192,37 @@ function viewSplash(){
   </div>`;
 }
 
+let onboardStep=0;
+const AVATAR_SHOT={female:'looks/female-tailored.webp',male:'looks/male-tailored.webp'};
+function onboardHead(step){
+  return `<header class="screen-head onboard-step">
+    <button class="icon-btn" data-action="${step?'onboard-back':'back-splash'}" aria-label="이전 화면">${icon('left')}</button>
+    <span class="step-count" aria-label="온보딩 ${step+1}단계, 모두 2단계">${step+1} / 2</span>
+    <span class="step-track" aria-hidden="true"><i class="${step>=0?'on':''}"></i><i class="${step>=1?'on':''}"></i></span>
+  </header>`;
+}
 function viewOnboarding(){
-  return `<header class="screen-head"><button class="icon-btn" data-action="back-splash" aria-label="이전 화면">${icon('left')}</button></header>
+  if(onboardStep===0){
+    const gender=state.profile.gender;
+    return `${onboardHead(0)}
+    <section class="onboard onboard-avatar">
+      <p class="kicker">Fitting avatar</p>
+      <h1>어떤 아바타로<br>입어볼까요?</h1>
+      <p class="sub">3D 피팅과 실측 핏 비교가 고른 아바타의 체형으로 이어져요.<br>성별은 마이페이지에서 언제든 바꿀 수 있어요.</p>
+      <div class="gender-grid" role="group" aria-label="아바타 성별">
+        ${GENDERS.map(([id,label])=>`<button class="gender-card" data-action="pick-gender" data-gender="${id}" aria-pressed="${gender===id}">
+          <img src="${AVATAR_SHOT[id]}" alt="" loading="lazy">
+          <span class="gc-body"><strong>${label}</strong><small>${AVATARS[id].height} cm 기준</small></span>
+          <span class="tick">${icon('check')}</span>
+        </button>`).join('')}
+      </div>
+      <div class="onboard-foot">
+        <button class="btn primary block" data-action="onboard-next">다음</button>
+        <button class="skip" data-action="skip-onboarding">건너뛰기 ›</button>
+      </div>
+    </section>`;
+  }
+  return `${onboardHead(1)}
   <section class="onboard">
     <p class="kicker">Style preference</p>
     <h1>어떤 스타일을<br>좋아하시나요?</h1>
@@ -505,7 +535,7 @@ function viewMypage(){
     <section>
       <div class="profile">
         <div class="avatar" aria-hidden="true">${icon('user')}</div>
-        <div><h2>${esc(profileName)}</h2><p class="member">이 브라우저의 피팅 프로필</p></div>
+        <div><h2>${esc(profileName)}</h2><p class="member">${genderName(state.profile.gender)} 아바타 · 이 브라우저의 피팅 프로필</p></div>
         <button class="edit" data-action="sheet" data-kind="profile">편집</button>
       </div>
       <dl class="stats">
@@ -674,7 +704,14 @@ function settingsHtml(){
 }
 function profileHtml(){
   const presets=[[163.5,'female','여성 163.5cm'],[174.5,'male','남성 174.5cm']];
+  const gender=state.profile.gender;
   return `<div class="field"><label for="profileName">이름</label><input id="profileName" type="text" maxlength="20" value="${esc(state.profile.name)}" autocomplete="off"></div>
+  <div class="field"><label>아바타 성별</label>
+    <div class="row" role="group" aria-label="아바타 성별">
+      ${GENDERS.map(([id,label])=>`<button class="chip" data-action="set-gender" data-gender="${id}" aria-pressed="${gender===id}">${label}</button>`).join('')}
+    </div>
+    <small class="field-note">3D 피팅룸이 고른 성별의 아바타로 열립니다. 바지는 같은 사이즈면 두 아바타 모두 실측 총장 그대로예요.</small>
+  </div>
   <div class="field"><label for="profileHeight">체형 (키)</label>
     <div class="row"><input id="profileHeight" type="number" inputmode="decimal" step="0.1" min="120" max="220" value="${state.profile.height}">
       ${presets.map(([h,g,l])=>`<button class="chip" data-action="set-height" data-height="${h}" data-gender="${g}" aria-pressed="${state.profile.height===h&&state.profile.gender===g}">${l}</button>`).join('')}
@@ -792,8 +829,33 @@ document.addEventListener('click',e=>{
   const a=el.dataset.action,d=el.dataset;
   const product=d.id?byId.get(d.id):null;
   switch(a){
-    case 'start':go('#onboarding');break;
+    case 'start':onboardStep=0;go('#onboarding');break;
     case 'back-splash':go('#splash');break;
+    case 'onboard-next':onboardStep=1;render();break;
+    case 'onboard-back':onboardStep=0;render();break;
+    case 'pick-gender':{
+      const gender=d.gender;
+      if(gender!=='female'&&gender!=='male')break;
+      // A height that was never one of the two studio presets is the owner's own
+      // tape and stays; a preset moves with the avatar it belongs to.
+      if(GENDERS.some(([id])=>AVATARS[id].height===state.profile.height))state.profile.height=AVATARS[gender].height;
+      state.profile.gender=gender;
+      save();
+      for(const b of $$('[data-action="pick-gender"]'))b.setAttribute('aria-pressed',String(b.dataset.gender===gender));
+      break;
+    }
+    case 'set-gender':{
+      const gender=d.gender;
+      if(gender!=='female'&&gender!=='male')break;
+      if(GENDERS.some(([id])=>AVATARS[id].height===state.profile.height))state.profile.height=AVATARS[gender].height;
+      state.profile.gender=gender;
+      save();
+      for(const b of $$('[data-action="set-gender"]'))b.setAttribute('aria-pressed',String(b.dataset.gender===gender));
+      for(const b of $$('[data-action="set-height"]'))b.setAttribute('aria-pressed',String(Number(b.dataset.height)===state.profile.height&&b.dataset.gender===gender));
+      const height=$('#profileHeight');if(height)height.value=state.profile.height;
+      toast(genderName(gender)+' 아바타로 저장했어요.');
+      break;
+    }
     case 'toggle-style':{
       const on=!state.styles.includes(d.id);
       state.styles=on?[...state.styles,d.id]:state.styles.filter(x=>x!==d.id);
@@ -881,7 +943,7 @@ document.addEventListener('click',e=>{
       save();closeSheets();render();toast('프로필을 저장했어요.');break;
     }
     case 'replay-splash':closeSheets();go('#splash');break;
-    case 'redo-onboarding':closeSheets();go('#onboarding');break;
+    case 'redo-onboarding':closeSheets();onboardStep=0;go('#onboarding');render();break;
   }
 });
 
@@ -898,7 +960,10 @@ document.addEventListener('submit',e=>{
 });
 
 /* boot */
-if(!location.hash||location.hash==='#')history.replaceState(null,'','#home');
+// A first run opens on the splash and walks through onboarding — the avatar the
+// clothes are fitted on is chosen there — while a returning browser goes straight
+// to the home screen it left from.
+if(!location.hash||location.hash==='#')history.replaceState(null,'',state.onboarded?'#home':'#splash');
 window.addEventListener('hashchange',()=>render());
 render();
 refreshReferences().then(()=>{

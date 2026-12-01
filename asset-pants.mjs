@@ -10,7 +10,7 @@
 // in width changes the whole tube, not one panel, so the silhouette keeps the file's
 // own proportions. There is no cloth solver and no secondary motion, because the shell
 // has no rest pattern to fold from.
-import { pantsFit } from './pants-fit.mjs?v=2026-12-01hood7';
+import { pantsFit } from './pants-fit.mjs?v=2026-12-01gender1';
 import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-11-29wide';
 
 // The ids whose garment is a finished mesh rather than a photograph on a pattern.
@@ -130,14 +130,16 @@ export function makeAssetPants(T, group, body, asset, opts) {
   if (!(sourceHeight > 0.2) || !(source.waistPerimeter > 0.2)) return null;
 
   // Height: this file is cut with a deep rise, so its band is worn at the waist and held
-  // there. The fit lets a loose band settle as far as the hips; capping that at 5 cm
-  // keeps the band on the waist it was cut for instead of sliding onto the widest part
-  // of the hips, where no tube of this tape would pass.
-  const bandY = Math.max(fit.waistY, fit.w.base.waistY - 0.05);
+  // there — the same line every avatar wears it from, so the same size hangs the same
+  // outseam on both. The tape's length is what the shell is stretched to; only the floor
+  // can take anything out of it.
+  const bandY = fit.waistY;
+  const sy = fit.sy || 1;
   // The band's folded top edge stands above the band itself, so it is placed at the
-  // fitted waist and the length is stretched to keep the hem where the body allows.
+  // fitted waist and the length is stretched to keep the hem where the tape puts it.
   const rimDrop = Math.min(0.032, sourceHeight * 0.031);
-  const targetHeight = Math.max(0.35, bandY - fit.hemY);
+  const hemTarget = Math.max(bandY - fit.cutLength / sy, 0.012 / sy);
+  const targetHeight = Math.max(0.35, bandY - hemTarget);
   const height = targetHeight / Math.max(0.2, sourceHeight - rimDrop);
   // Width: the tape's circumference is the anchor; when the wearer asks for more, the
   // shell grows until they are inside it. Depth follows the width so the file keeps its
@@ -163,7 +165,7 @@ export function makeAssetPants(T, group, body, asset, opts) {
   // shape and nothing is ever pulled inward.
   const w = fit.w;
   const clearance = 0.010;
-  const drapeBottom = Math.max(bandY - 0.22, fit.hemY + 0.15);
+  const drapeBottom = Math.max(bandY - 0.22, hemTarget + 0.15);
   for (let i = 0; i < count; i++) {
     const y = position.getY(i);
     if (y < drapeBottom) continue;
@@ -360,7 +362,7 @@ export function makeAssetPants(T, group, body, asset, opts) {
     dispose,
     vertices: count,
     parts: [{ mesh, rest }],
-    landmarks: { waistY: bandY, hemY: fit.hemY, length: fit.cutLength, width, height },
+    landmarks: { waistY: bandY, hemY: hemTarget, length: fit.cutLength, width, height },
     get secondary() { return { hem: hemLow, hemSpeed, kneeDisplacement: 0, peak: 0, crease: 0, knee: 0, profile: 'owner-mesh' }; },
     get probe() { return null; }
   };

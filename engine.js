@@ -10,7 +10,7 @@
   window.DrapeEngine = {
     init(container, gestureSurface) {
       if (pending) return pending;
-      pending = import(new URL('scene.mjs?v=2026-12-01hood7', base)).then(({ createScene }) => {
+      pending = import(new URL('scene.mjs?v=2026-12-01gender1', base)).then(({ createScene }) => {
         engine = createScene(container, options, gestureSurface);
         window.dispatchEvent(new CustomEvent('drape:ready', {detail: engine.stats()}));
         return true;
