@@ -374,6 +374,7 @@ dialog.sheet[open]{animation:sheet-in .18s ease-out}
   .onboard .sub{font-size:15px}
   .style-grid{gap:14px;margin-top:30px}
   .onboard-avatar{max-width:620px}
+  .onboard-avatar .onboard-foot{max-width:600px}
   .gender-grid{margin-top:30px;gap:14px}
   .gender-card strong{font-size:16px}
   .style-card .label{font-size:13px}
