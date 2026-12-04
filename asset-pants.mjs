@@ -6,14 +6,14 @@
 // measured slacks are graded at each tape station before fitting, and the
 // original custom trousers retain their waist-and-length fit. The leg rig
 // carries both during walking.
-import { pantsFit } from './pants-fit.mjs?v=2026-12-01gender1';
-import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-12-04measured';
+import { pantsFit } from './pants-fit.mjs?v=2026-12-04slacks';
+import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-12-04slacks';
 import { gradeSlacks } from './slacks-grade.mjs';
-import { shoeContacts } from './shoe-contact.mjs?v=2026-12-01gender1';
+import { shoeContacts } from './shoe-contact.mjs?v=2026-12-04slacks';
 
 // The ids whose garment is a finished mesh rather than a photograph on a pattern.
 const measuredSlacks = 'wide-trousers-medium-gray-refined';
-const OWN_MESH = new Set(['wide-trousers', measuredSlacks]);
+const OWN_MESH = new Set([measuredSlacks]);
 
 export function hasOwnMeshPants(pants) {
   return Boolean(pants && OWN_MESH.has(String(pants.id)));

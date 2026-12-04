@@ -80,18 +80,26 @@ export const trillionOxford={
 // products, and a wardrobe of stand-ins makes the fitting room look emptier than
 // it is. The mannequin and the studio crew remain as the body it is fitted on.
 
-// CUSTOM wide trousers: the owner sent this one as a finished GLB rather than a
-// shop listing, so there is no label chart to quote. M is the file measured as it
-// stands (waist 102 cm round, hip 108, thigh 69, hem 71, outseam 102, rise 49);
-// S/L/XL follow that run at -6%/+6%/+12% width and -2/+2/+4 cm length until the
-// owner sends the label's own numbers.
+// MUSINSA STANDARD 5746364, extra-wide two-tuck hidden-banding slacks in medium
+// grey. The shop photographs this pair on a model, so `wide-trousers` is drawn
+// and textured from those frames: the pattern cuts every size from this tape and
+// the photo atlas supplies the cloth, the tucks and the band. The tape is the
+// listing's own flat measurements (28-38).
 export const wideTrousers={
-  id:'wide-trousers',code:'',brand:'CUSTOM',name:'와이드 트라우저',colourName:'슬레이트 블루',
-  type:'pants',category:'bottom',color:'#4c5e6e',photo:'catalog/wide-trousers.webp',material:'cotton',
-  source:'첨부 3D 실측 · 임시 표준표',
+  id:'wide-trousers',code:'5746364',brand:'MUSINSA STANDARD',
+  name:'엑스트라 와이드 투 턱 히든 밴딩 슬랙스',colourName:'미디엄 그레이',
+  type:'pants',category:'bottom',color:'#3e3d42',photo:'catalog/wide-trousers.webp',material:'slacks',
+  source:'무신사 5746364 실측 · 앞/뒷면 사진',defaultSize:'32',
   sizes:[
-    ['S',100,47.5,51,32,46,33],['M',102,51,54,34.5,49,35.5],
-    ['L',104,54.5,57,36.5,52,38],['XL',106,58,60,38.5,55,40.5]
+    ['28',109,37.5,68,41.9,34,27],
+    ['29',109.5,38.75,69.25,42.55,34.5,27.25],
+    ['30',110,40,70.5,43.2,35,27.5],
+    ['31',110.5,41.25,71.75,43.85,35.5,27.75],
+    ['32',111,42.5,73,44.5,36,28],
+    ['33',111.5,43.75,74.25,45.15,36.5,28.25],
+    ['34',112,45,75.5,45.8,37,28.5],
+    ['36',113,47.5,78,47.1,38,29],
+    ['38',114,50,80.5,48.4,39,29.5]
   ].map(([label,length,waist,hip,thigh,rise,hem])=>({label,length,waist,hip,thigh,rise,hem}))
 };
 // MUSINSA product 5746364. The listing reports flat garment widths in centimetres.
@@ -112,7 +120,7 @@ export const mediumGraySlacks={
     ['38',114,50,80.5,48.4,39,29.5]
   ].map(([label,length,waist,hip,thigh,rise,hem])=>({label,length,waist,hip,thigh,rise,hem}))
 };
-export const builtins=[adidas,glossyPuffer,moodJacket,nikeTee,underoffHoodie,poloCable,trillionOxford,chino,denim,wideTrousers,mediumGraySlacks];
+export const builtins=[adidas,glossyPuffer,moodJacket,nikeTee,underoffHoodie,poloCable,trillionOxford,chino,denim,wideTrousers];
 let connection;
 function openStore(){
   if(connection)return connection;

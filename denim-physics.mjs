@@ -4,7 +4,14 @@ const reference = { gsm:390, warp:0.0003, weft:0.0006, shear:0.007, bend:0.035,
 export const denimPresets = {
   standard:{label:'기본 데님', ...reference},
   light:{label:'경량 데님', ...reference, gsm:235, thickness:0.00065, bend:0.095, damping:4, permeability:0.35},
-  stretch:{label:'스트레치 데님', ...reference, gsm:325, weft:0.009, shear:0.014, bend:0.06, damping:8}
+  stretch:{label:'스트레치 데님', ...reference, gsm:325, weft:0.009, shear:0.014, bend:0.06, damping:8},
+  // Mid-weight wool suiting, the fabric of the 5746364 slacks. It is a heavier
+  // cloth than denim per metre but far softer in the hand, so the panel hangs
+  // in long folds and settles instead of flapping: more mass, less bend
+  // stiffness, and noticeably more damping, which is what keeps a wide hem from
+  // swinging on every step.
+  slacks:{label:'수팅 울', ...reference, gsm:330, warp:0.00022, weft:0.00045, shear:0.0042,
+    bend:0.021, thickness:0.0009, friction:0.48, damping:11, permeability:0.16}
 };
 const bounds={gsm:[10,3000],warp:[0,1],weft:[0,1],shear:[0,1],bend:[0,2],
   thickness:[0.00005,0.02],friction:[0,1],damping:[0,100],permeability:[0,1]};

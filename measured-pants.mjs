@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-12-01gender1';
-import {pantsFit} from './pants-fit.mjs?v=2026-12-01gender1';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-01gender1';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks';
+import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-01gender1';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -63,7 +63,11 @@ const limbAngle=(upper,lower)=>{
 export function makeMeasuredPants(T,group,body,mat,opts){
   const shoes=shoeContacts(T,body,group);
   const photo=Boolean(opts.photoDenim);
-  const fabricName=opts.pants.material||'denim', usePanel=fabricName==='denim';
+  const fabricName=opts.pants.material||'denim';
+  // A suiting trouser is cut and simulated exactly like the wide jean: the same
+  // panel solver, the same contact, the same cuff ring. Only the fabric and the
+  // photograph on it change.
+  const usePanel=fabricName==='denim'||fabricName==='slacks';
   const fit=pantsFit(opts.pants.measurements,opts.model,opts.person);
   const w=fit.w, S=w.base, sy=w.sy;
   const {waistY,cutLength,forkDrop,hipDrop}=fit;
@@ -848,7 +852,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     for(const shoe of shoes)shoe.update();
     if(usePanel && (!profile||lastProfile!==opt.denimPreset)){
       lastProfile=opt.denimPreset;
-      profile=denimProperties(lastProfile,opts.pants.fabricProperties);
+      profile=denimProperties(fabricName==='slacks'?'slacks':lastProfile,opts.pants.fabricProperties);
       for(const leg of legs)leg.cage.model.reset();
     }
     const step=clamp(dt||0,0,.034);time+=step;

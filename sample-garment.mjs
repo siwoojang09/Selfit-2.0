@@ -1,11 +1,11 @@
 // Panel dimensions are expressed in metres; the catalog records retail flat-lay measurements in centimetres.
 import * as T from './vendor/three.module.js';
-import {createGarmentContact} from './garment-contact.mjs?v=2026-12-01gender1';
-import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-12-01gender1';
-import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-12-01gender1';
-import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-12-01gender1';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-01gender1';
-import {pieceKey} from './photo-hoodie.mjs?v=2026-12-01gender1';
+import {createGarmentContact} from './garment-contact.mjs?v=2026-12-04slacks';
+import {wearer,cutHoodie} from './hoodie-fit.mjs?v=2026-12-04slacks';
+import {applyHoodieTextile} from './hoodie-textile.mjs?v=2026-12-04slacks';
+import {StitchLines,addFoldedEdge,addPocketFinish,addZipHardware} from './hoodie-finishes.mjs?v=2026-12-04slacks';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks';
+import {pieceKey} from './photo-hoodie.mjs?v=2026-12-04slacks';
 
 const tau=2*Math.PI;
 // Secondary motion is solved on short chains of bands: the bodice hem and each
