@@ -139,11 +139,11 @@ def line_a(a0, a1, drop, n=420):
 # --------------------------------------------------------- the pattern's own
 # Geometry constants, kept in step with measured-pants.mjs.
 def tuck_axis(d):
-    return .230 + .560 * smooth(.012, .330, d)
+    return .232 + .240 * smooth(.012, .330, d)
 
 
 def tuck_half(d):
-    return .200 - .090 * smooth(.045, .320, d)
+    return .196 - .086 * smooth(.045, .325, d)
 
 
 # --------------------------------------------------------------- the canvas
@@ -203,7 +203,7 @@ def cloth(seed):
            colour=lambda t: -.080 * (1 - t) ** 2, lift=lambda t: -.00030 * (1 - t) ** 2, sigma=1.2)
 
     # ---- the tuck's own crease, a soft shadow inside the fold the mesh makes
-    tuck = line_d(.010, .330, lambda d: tuck_axis(d) + .58 * tuck_half(d), 260)
+    tuck = line_d(.010, .330, lambda d: tuck_axis(d) + .30 * tuck_half(d), 260)
     stroke(shade, height, tuck,
            colour=lambda t: -.085 * float(smooth(0, .10, t)) * (1 - float(smooth(.55, 1, t))),
            lift=lambda t: -.00022 * float(smooth(0, .10, t)), sigma=1.7)

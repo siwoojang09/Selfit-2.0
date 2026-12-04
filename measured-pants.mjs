@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks5';
-import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks5';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks5';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks6';
+import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks6';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks6';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks5';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks6';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -203,6 +203,38 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   // the pockets and the seat keep the section they had.
   const bandFall=d=>1-smooth(.012,.088,d);
 
+  // ---- slacks width profile -----------------------------------------------
+  // Cut to the tape alone, the seat takes the whole hip's circumference at once
+  // and the leg tapers again from the thigh to the hem: the widest point lands
+  // under the band and the trouser reads as a balloon over the knee. The shop's
+  // own front cut is one unbroken outer line instead. A hidden-band band sits on
+  // the waist, the cloth widens steadily over the seat, reaches its full width
+  // around the knee and turns in only slightly at the hem. So for the slacks the
+  // lateral half-width of every row is read from that line, while the tape keeps
+  // the length, the seat's depth and the way the cloth hangs. Everything here is
+  // slacks-only: the jean and the chino keep the sections they were fitted on.
+  const slacksMax=.232*(slacks?fit.thighCirc/.89:1);
+  const drapeShape=stops([
+    [0,.602],[.045,.646],[.09,.704],[.14,.768],[.19,.821],
+    [.24,.858],[.30,.890],[.38,.923],[.48,.955],[.60,.984],
+    [.70,1],[.80,.998],[.90,.980],[1,.948]
+  ]);
+  const bodyHalfAt=d=>{
+    const y=clamp(waistY-d/sy,hipLevel,waistY);
+    return (w.radialAt(y-.009,Math.PI/2)+2*w.radialAt(y,Math.PI/2)+w.radialAt(y+.009,Math.PI/2))*.25;
+  };
+  const drapeHalf=d=>{
+    if(!slacks)return 0;
+    const body=bodyHalfAt(d);
+    // The band is the hidden elastic one: it takes the tape's surplus around the
+    // waist itself instead of standing off the body, so its top edge rests on the
+    // wearer rather than on a ledge beside them. Where the scan still stands
+    // proud of that line, the cloth has to clear it too, or the waist shows
+    // through the band in triangular tears.
+    return Math.max(slacksMax*drapeShape(clamp(d/cutLength,0,1)),
+      body+.0085,body+Math.min(bandClear(Math.PI/2),.014)*bandFall(d)+.004);
+  };
+
   // ---- leg profile --------------------------------------------------------
   // The leg holds its full circumference past the knee before closing to the
   // hem: the barrel drape of the reference, not a straight cone.
@@ -214,7 +246,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   // the leg keeps its width all the way to the hem instead of pinching above
   // the ankle the way a trouser cut on a circle would.
   const legShape=slacks
-    ? stops([[0,1.0],[.45,1.03],[.72,1.12],[1,1.24]])
+    ? stops([[0,1.0],[.45,1.02],[.72,1.04],[1,1.06]])
     : stops([[0,1],[.45,1.0],[.72,1.03],[1,1.06]]);
   const legPerimeter=t=>mix(fit.thighCirc,fit.hemCirc,legTaper(t));
   const legBow=slacks
@@ -246,11 +278,12 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     const per=legPerimeter(t);
     const rx=per/tau*legShape(t);
     let rz=secondAxis(per,rx);
-    // A wide leg is wide and shallow, not round: the depth keeps four fifths of
-    // the width it would need to close that tape as an ellipse, and the cloth
-    // that is left over hangs in the folds baked below. Without this the hem
-    // closes to a narrow tube and the whole trouser reads as a jar.
-    if(slacks)rz=clamp(rz,rx*.55,rx*.86);
+    // A wide leg is wide and shallow, not round: the depth keeps about four
+    // fifths of the width, and the cloth that is left over hangs in the folds
+    // baked below. A suiting trouser is cut to one ratio the whole way down, so
+    // its side view runs as straight as its front; the ellipse solution would
+    // close the hem to a blade and draw a cone above the shoe.
+    if(slacks)rz=rx*.78;
     return {t,per,rx,rz,cx:legX+legBow(t),cz:legZ};
   }
   // The seat of a suiting trouser is flat in front and hangs at the back. The
@@ -264,11 +297,16 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   // leg, and nothing below the hip. The photograph's own shading is no longer
   // baked into the cloth, so this is what makes the pleat read.
   const tuckAmp=d=>.0092*smooth(.002,.052,d)*(1-smooth(.150,.330,d));
-  const tuckHalf=d=>.200-.090*smooth(.045,.320,d);
-  const tuckAxis=d=>.230+.560*smooth(.012,.330,d);
+  // The tuck opens as it falls but keeps to the front panel: it leans a few
+  // degrees towards the outseam and then runs straight down into the drape,
+  // instead of swinging around the hip and cutting a diagonal across the fly.
+  const tuckHalf=d=>.196-.086*smooth(.045,.325,d);
+  const tuckAxis=d=>.232+.240*smooth(.012,.330,d);
   // Where the pleat's own crease sits, in the same angle the shell is cut on.
   const tuckCrease=d=>tuckAxis(d)+.30*tuckHalf(d);
-  function section(d,a){
+  // The plan of a row before the slacks' width correction: the seat section
+  // above the fork blended into the leg's barrel below it.
+  function planPoint(d,a){
     const f=smooth(forkDrop-.10,forkDrop+.035,d);
     const y=clamp(waistY-d/sy,hipLevel,waistY);
     // The measured table is sampled every 10 mm, and a linear read leaves a
@@ -296,7 +334,31 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     const sx=seatR*Math.sin(a), sz=seatCz+seatR*Math.cos(a)*seatDepth(d);
     const g=legGeom(d);
     const lx=g.cx+g.rx*Math.sin(a), lz=g.cz+g.rz*Math.cos(a);
-    let x=mix(sx,lx,f), z=mix(sz,lz,f);
+    return {f,y,seatCz,g,x:mix(sx,lx,f),z:mix(sz,lz,f),
+      acx:mix(0,g.cx,f),acz:mix(seatCz,g.cz,f)};
+  }
+  // One lateral scale per row: every column of a row shares one silhouette, so
+  // the whole row is measured once and then corrected to the profile. The scale
+  // is a clamp rather than a blend so a size's own seat can never be pulled
+  // inside the body wearing it.
+  const widthCache=new Map();
+  function widthScale(d){
+    if(!slacks)return 1;
+    const key=Math.round(d*20000);
+    let k=widthCache.get(key);
+    if(k===undefined){
+      k=clamp(drapeHalf(d)/Math.max(planPoint(d,Math.PI/2).x,.05),.45,2.6);
+      widthCache.set(key,k);
+    }
+    return k;
+  }
+  function section(d,a){
+    const p=planPoint(d,a);
+    // The slacks take their width from the drape profile: the seat's own depth
+    // is left alone, so the surplus cloth hangs front and back of the leg the
+    // way a heavy suiting trouser does instead of puffing out sideways.
+    let x=p.x*widthScale(d), z=p.z;
+    const g=p.g;
     // The inner wall folds flat against the other leg; the fold softens as the
     // legs part, so they separate below the knee without a crease.
     // The folded inner wall belongs to the leg. Above the fork it would stand
@@ -309,7 +371,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       const dx=x-web;
       x=mix(x,web+.5*(dx+Math.sqrt(dx*dx+4e-6)),inner);
     }
-    const acx=mix(0,g.cx,f), acz=mix(seatCz,g.cz,f);
+    const acx=p.acx, acz=p.acz;
     let nx=x-acx, nz=z-acz;
     const rad=Math.hypot(nx,nz)||1; nx/=rad; nz/=rad;
     // Baked cloth: soft vertical pleats down the leg, a break at the knee, and
