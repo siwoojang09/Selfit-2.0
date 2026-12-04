@@ -1,6 +1,6 @@
 // Retail flat widths and length are centimetres. Cut sections are metres.
 // waistY and hemY are in the unscaled pelvis frame used by the avatar rig.
-import {wearer} from './hoodie-fit.mjs?v=2026-12-04slacks2';
+import {wearer} from './hoodie-fit.mjs?v=2026-12-04slacks3';
 
 const clamp=(x,low,high)=>Math.min(high,Math.max(low,x));
 // A stitched hem rests on the boards rather than sinking through them.

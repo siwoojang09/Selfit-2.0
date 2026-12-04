@@ -6,10 +6,10 @@
 // measured slacks are graded at each tape station before fitting, and the
 // original custom trousers retain their waist-and-length fit. The leg rig
 // carries both during walking.
-import { pantsFit } from './pants-fit.mjs?v=2026-12-04slacks2';
-import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-12-04slacks2';
+import { pantsFit } from './pants-fit.mjs?v=2026-12-04slacks3';
+import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-12-04slacks3';
 import { gradeSlacks } from './slacks-grade.mjs';
-import { shoeContacts } from './shoe-contact.mjs?v=2026-12-04slacks2';
+import { shoeContacts } from './shoe-contact.mjs?v=2026-12-04slacks3';
 
 // The ids whose garment is a finished mesh rather than a photograph on a pattern.
 const measuredSlacks = 'wide-trousers-medium-gray-refined';

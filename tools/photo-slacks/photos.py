@@ -24,9 +24,10 @@ OUT.mkdir(parents=True, exist_ok=True)
 # (file, waistband top row, hem row, crotch row or None, x window)
 FRAMES = {
     'front': dict(file='5746364_17701045604308_big.jpg', top=178, hem=1662, crotch=636,
-                  hand=(1023, 566, 1123, 675), cap=[(178, 620, 1030)]),
+                  hand=(1023, 566, 1123, 675), cap=[(178, 620, 1030)],
+                  arm=(178, 700, 968)),
     'back': dict(file='detail_5746364_17701045681370_big.jpg', top=186, hem=1584, crotch=None,
-                 hand=None, cap=[]),
+                 hand=None, cap=[], arm=None),
 }
 LUMA = np.array([.213, .715, .072], np.float32)
 
@@ -158,6 +159,23 @@ def main():
                     filled[y, x] = img[y, min(max(mx, 0), img.shape[1] - 1)]
                     mask[y, x] = 1
                 right[y] = target
+        # The knit sleeve hangs over the outside of the right hip from the waist
+        # down; its own edge is the same dark grey as the wool, so it is replaced
+        # by the other side's cloth rather than cut off and left as a notch.
+        arm = cfg.get('arm')
+        if arm:
+            ay0, ay1, ax = arm
+            feather = 26
+            for y in range(ay0, min(ay1, hem)):
+                if not np.isfinite(left[y]) or not np.isfinite(right[y]):
+                    continue
+                for x in range(ax - feather, int(right[y]) + 1):
+                    xm = int(round(left[y] + right[y] - x))
+                    if not 0 <= xm < img.shape[1]:
+                        continue
+                    w = min(1.0, max(0.0, (x - (ax - feather)) / feather))
+                    w = w * w * (3 - 2 * w)
+                    filled[y, x] = img[y, x] * (1 - w) + img[y, xm] * w
         # The model's fingers rest on the outside of the right leg. Sampling the
         # row's own cloth from the other side of the centre keeps the wool's
         # grain and the fold's shading; an inpaint from the backdrop would carry
