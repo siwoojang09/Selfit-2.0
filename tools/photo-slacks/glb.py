@@ -28,12 +28,14 @@ def jpeg(img, quality=88, gray=False):
 def load_atlas(side):
     tag = 'right' if side < 0 else 'left'
     colour = np.asarray(Image.open(WORK / f'atlas-{tag}.png').convert('RGB'))
+    # The seams, the pressed crease and the welt lips are a millimetre or two
+    # wide; at half this resolution they alias into a printed ribbon.
     normal = np.asarray(Image.open(WORK / f'normal-{tag}.png').convert('RGB')
-                        .resize((1024, 1024), Image.LANCZOS))
+                        .resize((2048, 2048), Image.LANCZOS))
     rough = np.asarray(Image.open(WORK / f'rough-{tag}.png').convert('L').resize((1024, 1024), Image.LANCZOS))
     mr = np.zeros((1024, 1024, 3), np.uint8)
     mr[:, :, 1] = rough
-    return {'colour': jpeg(colour, 90), 'normal': jpeg(normal, 84),
+    return {'colour': jpeg(colour, 84), 'normal': jpeg(normal, 80),
             'mr': jpeg(mr, 85)}
 
 
@@ -104,11 +106,15 @@ def build():
     # one sampler: repeat, mipmapped, trilinear
     g.samplers = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}]
 
-    def cloth_material(side):
-        tex = atlas[side]
-        colour = g.texture(g.image(tex['colour'], 'image/jpeg'))
-        normal = g.texture(g.image(tex['normal'], 'image/jpeg'))
-        mr = g.texture(g.image(tex['mr'], 'image/jpeg'))
+    # Both legs wear the same cloth: the atlas is painted in the pattern's own
+    # angles, so the pocket at a given angle is the back of whichever leg reads
+    # it. One set of images keeps the file at the size the host accepts.
+    shared = atlas[1]
+    shared_colour = g.texture(g.image(shared['colour'], 'image/jpeg'))
+    shared_normal = g.texture(g.image(shared['normal'], 'image/jpeg'))
+    shared_mr = g.texture(g.image(shared['mr'], 'image/jpeg'))
+
+    def cloth_material(side, colour=shared_colour, normal=shared_normal, mr=shared_mr):
         g.materials.append({
             'name': 'slacks-photo-right' if side < 0 else 'slacks-photo-left',
             'doubleSided': True,
@@ -120,7 +126,7 @@ def build():
                 'metallicRoughnessTexture': {'index': mr, 'texCoord': 0},
                 'metallicFactor': 0.0, 'roughnessFactor': 1.0,
             },
-            'normalTexture': {'index': normal, 'texCoord': 0, 'scale': 0.55},
+            'normalTexture': {'index': normal, 'texCoord': 0, 'scale': 0.85},
             'extensions': {'KHR_materials_sheen': {
                 'sheenColorFactor': [0.10, 0.10, 0.11], 'sheenRoughnessFactor': 1.0}},
         })

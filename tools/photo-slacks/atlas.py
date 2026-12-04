@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""Bake the two MUSINSA frames into a cylindrical suiting atlas per leg.
+"""Bake one leg of the slacks as cloth: the weave, the tone, the seams.
 
-Layout of one atlas (u across, v down):
-  0.00-0.25  front, centre front -> outer seam
-  0.25-0.50  back,  outer seam  -> centre back
-  0.50-0.75  back,  centre back -> inner seam
-  0.75-1.00  front, inner seam  -> centre front
-which is exactly the angle the cloth generator writes as u = angle / 2pi.
+The shop photographs this pair on a model, and baking those pixels into the
+garment carried the studio's light along with them: the pleats came out as
+painted bands of shadow, the rows where the unwrap changes at the crotch became
+a hard seam across the thighs, and the sweater's knit sat on the hip and on the
+seat. What is baked here is only what belongs to the cloth -- a flat medium grey,
+its twill, the waistband, the seams, the pressed crease and the welt pockets --
+and the renderer's own light falls on the tucks, the drape and the welt lips
+that the pattern now cuts into the mesh itself.
 
-Above the crotch the row still belongs to the seat, so the strip spans the whole
-front/back panel; below it the same strip spans only that leg's visible half.
-The two are blended by the pattern's own fork value, so the cloth flows instead
-of stepping.
+Atlas layout is the angle the pattern writes, u = angle / 2pi:
 
-The pair is photographed on a model, and the knit sweater hangs over the top of
-the band at the back: those rows are filled from the front frame's own band,
-which is the same strip of cloth seen from the other side.
+    0.00-0.25  front, centre front -> outseam
+    0.25-0.50  back,  outseam      -> centre back
+    0.50-0.75  back,  centre back  -> inseam
+    0.75-1.00  front, inseam       -> centre front
+
+Rows run from the top of the band (row 0) to the hem. The runtime remaps v to
+[.0105, .9895] when it wears the file, so everything here is placed with that
+remap applied; then a feature drawn at a given angle and drop lands exactly on
+the mesh the pattern builds at that angle and drop.
 """
 import json, pathlib
 import numpy as np
@@ -24,193 +29,227 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / '.devtest' / 'photo-slacks'
+PHOTO = pathlib.Path('/workspace/downloads/musinsa-5746364')
 SIZE = 2048
 STRIP = SIZE // 4
+TAU = 2 * np.pi
 
-photos = {tag: np.asarray(Image.open(OUT / f'{tag}-cut.png').convert('RGB')).astype(np.float32)
-          for tag in ('front', 'back')}
-edges = {tag: np.load(OUT / f'{tag}-edges.npz') for tag in ('front', 'back')}
-guide = np.load(OUT / 'pieces.npz')['guide']
-land = json.loads(np.load(OUT / 'pieces.npz')['landmarks'][0])
+data = np.load(OUT / 'pieces.npz')
+land = json.loads(data['landmarks'][0])
+CL = float(land['cutLength'])
+BAND = float(land['bandH'])
+FORK = float(land['forkDrop'])
 
-# Rows of the back atlas that the sweater covers, as a fraction of the garment's
-# length: the band, and the first centimetres of the seat behind it.
-COVERED = .075
-BAND = .045
+# v is remapped by applyPhotoAsset before the texture is read.
+V0, V1 = .0105, .9895
 
-
-def sample(img, xs, ys):
-    h, w, _ = img.shape
-    xs = np.clip(xs, 0, w - 1.001)
-    ys = np.clip(ys, 0, h - 1.001)
-    x0 = np.floor(xs).astype(np.int32); y0 = np.floor(ys).astype(np.int32)
-    fx = (xs - x0)[..., None]; fy = (ys - y0)[..., None]
-    a = img[y0, x0]; b = img[y0, x0 + 1]; c = img[y0 + 1, x0]; d = img[y0 + 1, x0 + 1]
-    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+rows = np.arange(SIZE, dtype=np.float64)
+DROP = (rows / SIZE - V0) / (V1 - V0) * CL          # drop below the band per row
+COLDROP = (np.arange(SIZE) + .5) / SIZE * (V1 - V0) + V0
 
 
-def row_guides(tag):
-    e = edges[tag]
-    top, hem, crotch = float(e['top']), float(e['hem']), float(e['crotch'])
-    L, R = e['left'], e['right']
-    GL, GR = e['gap_left'], e['gap_right']
-    ys = np.arange(photos[tag].shape[0], dtype=np.float64)
-    # Above the split the inner line stays where the legs fold together.
-    gl = np.where(ys < crotch, GL[int(crotch)] if crotch < len(GL) else (L + R).mean() / 2, GL)
-    gr = np.where(ys < crotch, GR[int(crotch)] if crotch < len(GR) else (L + R).mean() / 2, GR)
-    inset = 14.0
-    Ll = L + inset; Rr = R - inset
-    return dict(top=top, hem=hem, crotch=crotch, left=Ll, right=Rr,
-                gl=gl - inset, gr=gr + inset, mid=(L + R) / 2)
+def row_of(d):
+    return (V0 + (V1 - V0) * d / CL) * SIZE
 
 
-G = {tag: row_guides(tag) for tag in ('front', 'back')}
+def col_of(a):
+    return (a / TAU % 1.0) * SIZE
 
 
-def build_atlas(side):
-    out = np.zeros((HEIGHT, SIZE, 3), np.float32)
-    vrow = np.linspace(0, 1, HEIGHT)
-    f = np.interp(vrow, guide[:, 0], guide[:, 1])
-    us = (np.arange(SIZE) + .5) / SIZE
-    for tag in ('front', 'back'):
-        e = G[tag]
-        py = e['top'] + 8 + vrow * (e['hem'] - e['top'] - 16)
-        rows = np.arange(len(e['left']))
-        L = np.interp(py, rows, e['left']); R = np.interp(py, rows, e['right'])
-        gl = np.interp(py, rows, e['gl']); gr = np.interp(py, rows, e['gr'])
-        mid = (L + R) / 2
-        if side > 0:
-            edge, other, crotch = R, L, gr
-        else:
-            edge, other, crotch = L, R, gl
-        centre_leg = (edge + crotch) / 2
-        C = mid * (1 - f) + centre_leg * f
-        I = other * (1 - f) + crotch * f
-        E = edge
-        for k, (u0, a, b) in enumerate(((0.0, C, E), (0.25, E, C), (0.5, C, I), (0.75, I, C))):
-            if (tag == 'front') != (k in (0, 3)):
-                continue
-            lo = int(k * STRIP); hi = lo + STRIP
-            t = (us[lo:hi] - u0) / .25
-            xs = a[:, None] * (1 - t)[None, :] + b[:, None] * t[None, :]
-            ys = np.repeat(py[:, None], xs.shape[1], axis=1)
-            out[:, lo:hi] = sample(photos[tag], xs, ys)
-    # The waistband's top edge and the hem's underside sit against the empty
-    # backdrop; holding those rows at clean cloth keeps a light rim from being
-    # baked along the garment's own edge.
-    edge = 18
-    out[:edge] = out[edge]
-    out[-edge:] = out[-edge - 1]
-    # The unwrap changes from the whole seat to one leg's half at the fork, and
-    # the two mappings carry different amounts of the studio's key light: the
-    # seat rows are darker than the leg rows by a fifth, which the eye reads as a
-    # pressed crease across the thighs. Each strip's own row brightness is
-    # levelled to a slowly varying target, so the light gradient that comes from
-    # the photograph goes and the tucks, seams and weave stay.
-    for k in range(4):
-        lo2, hi2 = k * STRIP, (k + 1) * STRIP
-        strip = out[:, lo2:hi2]
-        rowm = (strip @ np.array([.213, .715, .072], np.float32)).mean(1)
-        target = cv2.GaussianBlur(rowm.reshape(-1, 1), (1, 1), 0)[:, 0]
-        target = cv2.GaussianBlur(rowm.reshape(-1, 1), (1, 61), 22)[:, 0]
-        gain = np.clip(target / np.maximum(rowm, 1e-3), .78, 1.28)
-        out[:, lo2:hi2] = strip * gain[:, None, None]
-    # The row where the unwrap changes from the whole seat to one leg's half
-    # moves the sampled column sideways, and the tucks' shadow makes that move
-    # read as a hard horizontal step across the thighs. A vertical blur over
-    # that band alone takes the step out and leaves the tucks above and the
-    # legs below exactly as photographed.
-    lo, hi = int(.205 * HEIGHT), int(.445 * HEIGHT)
-    top_row = out[lo - 1].copy()
-    low_row = out[hi].copy()
-    t = np.linspace(0, 1, hi - lo + 2)[1:-1][:, None, None]
-    morph = top_row[None] * (1 - t) + low_row[None] * t
-    out[lo:hi] = morph
-    # The centre front is the wrap of the unwrap, so the photo's own pressed
-    # crease falls on the atlas edge and doubles into a white line down the
-    # middle of the finished trouser. Blurring across that edge keeps the press
-    # but takes the blown-out line away.
-    roll = np.roll(out, SIZE // 2, axis=1)
-    soft = cv2.GaussianBlur(roll, (15, 1), 6)
-    mid = SIZE // 2
-    roll[:, mid - 9:mid + 9] = soft[:, mid - 9:mid + 9]
-    out = np.roll(roll, -SIZE // 2, axis=1)
-    # feather the two side seams between front and back strips
-    soft = 26
-    r = np.linspace(0, np.pi / 2, soft)[:, None]
-    w = (np.sin(r) ** 2)
-    for boundary in (STRIP, 3 * STRIP):
-        a = out[:, boundary - soft:boundary][:, ::-1]
-        b = out[:, boundary:boundary + soft]
-        blend = a * (1 - w) + b * w
-        out[:, boundary - soft:boundary] = blend[:, ::-1]
-        out[:, boundary:boundary + soft] = blend
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# ---------------------------------------------------------------- the weave
+# The close-up of the fly is the sharpest picture of the cloth the listing has:
+# a fine diagonal twill in a heathered grey. Its high frequencies become the
+# surface grain, at the atlas's own resolution, so the weave stays the size it
+# is on the real trousers instead of being stretched along the leg.
+src = np.asarray(Image.open(PHOTO / 'detail_5746364_17701045691209_big.jpg').convert('RGB'))
+crop = src[720:1180, 90:470]                       # flat panel, clear of the fly
+PX_PER_CM_SRC = 46.0
+PX_PER_CM_ATLAS = SIZE / (TAU * .17) / 100          # ~19 px/cm around the hip
+scale = PX_PER_CM_ATLAS / PX_PER_CM_SRC
+lum = (crop @ np.array([.213, .715, .072], np.float32))
+small = cv2.resize(lum, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+grain = small - cv2.GaussianBlur(small, (0, 0), 1.1)
+grain = grain / (grain.std() + 1e-6)
+
+
+def tiled(field, seed):
+    rng = np.random.default_rng(seed)
+    th, tw = field.shape
+    out = np.zeros((SIZE, SIZE), np.float32)
+    for y in range(0, SIZE, th):
+        for x in range(0, SIZE, tw):
+            blk = field
+            k = int(rng.integers(0, 4))
+            if k & 1:
+                blk = blk[:, ::-1]
+            if k & 2:
+                blk = blk[::-1]
+            h, w = min(th, SIZE - y), min(tw, SIZE - x)
+            out[y:y + h, x:x + w] = blk[:h, :w]
     return out
 
 
-def repair_back(atlas):
-    """Fill the rows the sweater covers with the front frame's own band.
-
-    The band is one strip of cloth all the way round, so the front view of it is
-    the same fabric and the same roll: the front strip is mirrored about the
-    side seam and laid into the back's two strips, which runs outer seam ->
-    centre back -> inner seam exactly as they are unwrapped.
-    """
-    lo = int(COVERED * HEIGHT)
-    band = int(BAND * HEIGHT)
-    tile = atlas[:band, 0:STRIP]                      # front, centre -> outer
-    block = np.concatenate([tile[:, ::-1], tile], axis=1)   # outer -> centre -> outer
-    atlas[:band, STRIP:3 * STRIP] = block
-    # Below the band, ease into the back's own first clean row.
-    clean = atlas[lo, STRIP:3 * STRIP].copy()
-    tail = atlas[band:lo, STRIP:3 * STRIP].copy()
-    for i in range(lo - band):
-        t = (i + 1) / float(max(lo - band, 1))
-        t = t * t * (3 - 2 * t)
-        atlas[band + i, STRIP:3 * STRIP] = tail[i] * (1 - t) + clean * t
-    return atlas
+def cloth_base():
+    """The fabric's own colour: the median of the close-up, hue kept."""
+    px = crop.reshape(-1, 3).astype(np.float32)
+    keep = px[(px @ np.array([.213, .715, .072], np.float32)) > 30]
+    return np.median(keep, axis=0)
 
 
-def normal_from(img, strength=0.55):
-    """Relief from the weave and the seams, read only as a gentle tilt."""
-    lum = img @ np.array([.213, .715, .072], np.float32)
-    fine = lum - cv2.GaussianBlur(lum, (0, 0), 3.0)
-    fine = cv2.GaussianBlur(fine, (0, 0), .6)
-    gy, gx = np.gradient(fine)
-    grad = np.maximum(np.hypot(gx, gy), 1e-6)
-    scale = .26 * strength / max(float(np.percentile(grad, 90)), 1e-6)
-    nx = np.clip(-gx * scale, -1, 1)
-    ny = np.clip(gy * scale, -1, 1)
+# --------------------------------------------------------------- splatting
+def splat(buf, r, c, amp, sigma):
+    reach = int(np.ceil(sigma * 3))
+    rr = np.arange(int(r) - reach, int(r) + reach + 1)
+    cc = np.arange(int(round(c)) - reach, int(round(c)) + reach + 1)
+    rr = rr[(rr >= 0) & (rr < SIZE)]
+    if not len(rr):
+        return
+    w = np.exp(-((rr[:, None] - r) ** 2 + (cc[None, :] - c) ** 2) / (2 * sigma * sigma))
+    buf[np.ix_(rr, cc % SIZE)] += amp * w
+
+
+def stroke(shade, height, samples, colour=0.0, lift=0.0, sigma=1.2):
+    for i, (d, a) in enumerate(samples):
+        t = i / max(1, len(samples) - 1)
+        ca = colour(t) if callable(colour) else colour
+        ha = lift(t) if callable(lift) else lift
+        r = row_of(d)
+        c = col_of(a)
+        if ca:
+            splat(shade, r, c, ca, sigma)
+        if ha:
+            splat(height, r, c, ha, sigma)
+
+
+def line_d(d0, d1, angle, n=900):
+    return [(d, angle(d) if callable(angle) else angle)
+            for d in np.linspace(d0, d1, n)]
+
+
+def line_a(a0, a1, drop, n=420):
+    return [(drop(a) if callable(drop) else drop, a)
+            for a in np.linspace(a0, a1, n)]
+
+
+# --------------------------------------------------------- the pattern's own
+# Geometry constants, kept in step with measured-pants.mjs.
+def tuck_axis(d):
+    return .230 + .560 * smooth(.012, .330, d)
+
+
+def tuck_half(d):
+    return .200 - .090 * smooth(.045, .320, d)
+
+
+# --------------------------------------------------------------- the canvas
+def cloth(seed):
+    base = cloth_base()
+    g = tiled(grain, seed)
+    # A little heathering at a coarser scale, and nothing else: no light
+    # gradient, no shadow of a pleat, no sleeve.
+    rng = np.random.default_rng(seed + 77)
+    coarse = cv2.GaussianBlur(rng.normal(0, 1, (SIZE // 8, SIZE // 8)).astype(np.float32), (0, 0), 6)
+    coarse = cv2.resize(coarse, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+    coarse /= max(coarse.std(), 1e-6)
+    tint = 1 + .075 * g + .012 * coarse
+    colour = base[None, None, :] * tint[:, :, None]
+    shade = np.ones((SIZE, SIZE), np.float32)
+    height = (g * .000045).astype(np.float32)
+
+    # ---- waistband: a doubled band of the same cloth, pressed flat
+    band_rows = row_of(BAND)
+    m = rows < band_rows
+    shade[m] *= .975
+    # the folded top edge, then the seam that closes the band at its foot
+    stroke(shade, height, line_d(0, .0035, 0, 60), colour=-.10, lift=.00012, sigma=1.0)
+    for a in np.linspace(0, TAU, 40, endpoint=False):
+        pass
+    band_foot = [(BAND - .0035, a) for a in np.linspace(0, TAU, 1400)]
+    stroke(shade, height, band_foot, colour=-.085, lift=-.00028, sigma=1.1)
+    band_stitch = [(BAND - .0062, a) for a in np.linspace(0, TAU, 1400)]
+    stroke(shade, height, band_stitch, colour=.075, lift=.00010, sigma=1.0)
+    # belt loops, the six stations the pattern hangs them on
+    for a0 in (.30, 1.06, 2.62, 3.66, 5.22, 5.98):
+        da = .008 / .16
+        for edge in (-1, 1):
+            stroke(shade, height, line_d(.0022, BAND - .0022, a0 + edge * da, 40),
+                   colour=.045, lift=.00022, sigma=1.0)
+        stroke(shade, height, line_d(.0022, BAND - .0022, a0, 40),
+               colour=-.02, lift=.00034, sigma=1.6)
+
+    # ---- the pressed crease: one sharp line down the front of each leg
+    crease = line_d(.212, CL - .020, lambda d: .045 + .055 * smooth(.20, CL, d), 1200)
+    stroke(shade, height, crease, colour=.075, lift=.00052, sigma=1.5)
+    stroke(shade, height, [(d, a - .030) for d, a in crease],
+           colour=-.055, lift=-.00026, sigma=1.3)
+
+    # ---- seams. The outseam and the inseam run the whole length; the centre
+    # front and the centre back only exist above the crotch, because below it
+    # the same atlas column is the front and back of a single leg.
+    for a, strength in ((np.pi / 2, 1.0), (3 * np.pi / 2, 1.0)):
+        stroke(shade, height, line_d(.004, CL - .004, a, 1400),
+               colour=-.075 * strength, lift=-.00030 * strength, sigma=1.1)
+        for off in (-.035, .035):
+            stroke(shade, height, line_d(BAND + .002, CL - .006, a + off, 1400),
+                   colour=.070 * strength, lift=.00004, sigma=.9)
+    stroke(shade, height, line_d(.002, FORK - .010, .004, 500),
+           colour=lambda t: -.075 * (1 - t) ** 2, lift=lambda t: -.00030 * (1 - t) ** 2, sigma=1.2)
+    stroke(shade, height, line_d(.002, FORK - .020, np.pi - .006, 500),
+           colour=lambda t: -.080 * (1 - t) ** 2, lift=lambda t: -.00030 * (1 - t) ** 2, sigma=1.2)
+
+    # ---- the tuck's own crease, a soft shadow inside the fold the mesh makes
+    tuck = line_d(.010, .330, lambda d: tuck_axis(d) + .58 * tuck_half(d), 260)
+    stroke(shade, height, tuck,
+           colour=lambda t: -.085 * float(smooth(0, .10, t)) * (1 - float(smooth(.55, 1, t))),
+           lift=lambda t: -.00022 * float(smooth(0, .10, t)), sigma=1.7)
+
+    # ---- back welt pockets, in the cloth's own tone: two lips, the dark line
+    # of the opening under each, and the small button at the centre-back end.
+    a_out, a_in = 1.98, 2.80
+    for d0 in (.112, .129):
+        lip = line_a(a_out, a_in, lambda a, d0=d0: d0 + .013 * (a - a_out) / (a_in - a_out), 300)
+        stroke(shade, height, lip, colour=.050, lift=.00012, sigma=1.6)
+        edge = [(d + .0026, a) for d, a in lip]
+        stroke(shade, height, edge, colour=-.12, lift=-.00014, sigma=1.4)
+    slit = line_a(a_out, a_in, lambda a: .1205 + .013 * (a - a_out) / (a_in - a_out), 300)
+    stroke(shade, height, slit, colour=-.18, lift=-.00024, sigma=1.2)
+    for a in np.linspace(a_out + .01, a_in - .01, 60):
+        splat(shade, row_of(.126), col_of(a), -.010, 2.6)
+    splat(shade, row_of(.120), col_of(2.045), -.12, 2.4)
+
+    colour = colour * shade[:, :, None]
+    return np.clip(colour, 0, 255), height
+
+
+def normal_from(height):
+    dym = CL / ((V1 - V0) * SIZE)          # metres per row
+    dxm = TAU * .16 / SIZE                 # metres per column at the hip
+    gy, gx = np.gradient(height)
+    nx = -gx / dxm
+    ny = gy / dym
     nz = np.ones_like(nx)
     ln = np.sqrt(nx * nx + ny * ny + nz * nz)
     return np.dstack([nx / ln, ny / ln, nz / ln])
 
 
-def roughness_from(img):
-    """Suiting is matte: the weave scatters, the pressing keeps a soft sheen."""
-    lum = img @ np.array([.213, .715, .072], np.float32)
-    base = cv2.GaussianBlur(lum, (0, 0), 18)
-    fine = lum - base
-    r = .93 - .035 * (fine / 20.0) - .02 * (base - 90) / 90.0
-    return np.clip(r, .74, .99)
+def roughness_from(colour, height):
+    lum = colour @ np.array([.213, .715, .072], np.float32) / 255.0
+    base = cv2.GaussianBlur(lum, (0, 0), 22)
+    r = .935 - .05 * (lum - base) - .02 * (base - .22) + 0.06 * (height > .0002)
+    return np.clip(r, .72, .99)
 
-
-HEIGHT = SIZE
-
-
-def smoothstep(t):
-    t = min(1.0, max(0.0, t))
-    return t * t * (3 - 2 * t)
 
 if __name__ == '__main__':
-    front_left = None
-    for side in (-1, 1):
-        col = build_atlas(side)
-        col = repair_back(col)
-        tag = 'right' if side < 0 else 'left'
-        Image.fromarray(np.clip(col * 1.08, 0, 255).astype(np.uint8)).save(OUT / f'atlas-{tag}.png')
-        nrm = normal_from(col)
+    for side, tag, seed in ((1, 'left', 3), (-1, 'right', 11)):
+        colour, height = cloth(seed)
+        Image.fromarray(colour.astype(np.uint8)).save(OUT / f'atlas-{tag}.png')
+        nrm = normal_from(height)
         Image.fromarray(((nrm * .5 + .5) * 255).astype(np.uint8)).save(OUT / f'normal-{tag}.png')
-        rough = roughness_from(col)
-        Image.fromarray((np.clip(rough, 0, 1) * 255).astype(np.uint8)).save(OUT / f'rough-{tag}.png')
-        print(tag, 'atlas mean', col.reshape(-1, 3).mean(0).round(1))
+        Image.fromarray((roughness_from(colour, height) * 255).astype(np.uint8)).save(OUT / f'rough-{tag}.png')
+        print(tag, 'mean', colour.reshape(-1, 3).mean(0).round(1),
+              'contrast', colour.std().round(2))

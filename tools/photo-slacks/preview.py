@@ -59,16 +59,21 @@ def sample(tex, uv):
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
 
-def render(view='front', width=760, height=1200, yaw=0.0, out=None, solid=False):
+def render(view='front', width=760, height=1200, yaw=0.0, out=None, solid=False, relief=True):
     g, bin_ = load_glb()
     prims = g['meshes'][0]['primitives']
-    tex = {}
+    tex, nmap = {}, {}
     for mi, mat in enumerate(g['materials']):
         pbr = mat['pbrMetallicRoughness']
         if 'baseColorTexture' in pbr:
             tex[mi] = image(g, bin_, g['textures'][pbr['baseColorTexture']['index']]['source'])
         else:
             tex[mi] = np.array(pbr.get('baseColorFactor', [1, 1, 1, 1])[:3], np.float32).reshape(1, 1, 3)
+        # The baked normal map carries the weave, the seams, the pressed crease
+        # and the welt lips; without it the software render flattens exactly the
+        # detail this tool exists to check.
+        if relief and 'normalTexture' in mat:
+            nmap[mi] = image(g, bin_, g['textures'][mat['normalTexture']['index']]['source'])
 
     pos_all = np.concatenate([accessor(g, bin_, p['attributes']['POSITION']) for p in prims])
     lo, hi = pos_all.min(0), pos_all.max(0)
@@ -100,6 +105,7 @@ def render(view='front', width=760, height=1200, yaw=0.0, out=None, solid=False)
         nrm = accessor(g, bin_, p['attributes']['NORMAL']) if 'NORMAL' in p['attributes'] else None
         idx = accessor(g, bin_, p['indices']).reshape(-1, 3)
         t = tex[p['material']]
+        nt = nmap.get(p['material']) if relief else None
         # to camera space
         rel = pos - centre
         cx = rel @ right
@@ -148,7 +154,28 @@ def render(view='front', width=760, height=1200, yaw=0.0, out=None, solid=False)
                     nn = (w0[keep, None] * N[j, 0] + w1[keep, None] * N[j, 1] + w2[keep, None] * N[j, 2])
                     nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-6)
                     facing = nn @ eye
-                    nn = np.where(facing[:, None] < 0, -nn, nn)
+                    flip = facing < 0
+                    nn = np.where(flip[:, None], -nn, nn)
+                    if nt is not None:
+                        # Tangent frame from the triangle's own uv derivatives.
+                        p0, p1, p2 = pos[tri[j, 0]], pos[tri[j, 1]], pos[tri[j, 2]]
+                        q0, q1, q2 = uv[tri[j, 0]], uv[tri[j, 1]], uv[tri[j, 2]]
+                        e1, e2 = p1 - p0, p2 - p0
+                        d1, d2 = q1 - q0, q2 - q0
+                        det = d1[0] * d2[1] - d1[1] * d2[0]
+                        if abs(det) > 1e-12:
+                            tw = (e1 * d2[1] - e2 * d1[1]) / det
+                            bw = (e2 * d1[0] - e1 * d2[0]) / det
+                            tw = tw - nn[0] * (tw @ nn[0])
+                            tl = np.linalg.norm(tw)
+                            if tl > 1e-9:
+                                tw = tw / tl
+                                bw = np.cross(nn, tw)
+                                bt = sample(nt, np.stack([u[keep], v[keep]], 1)) * 2 - 1
+                                mag = np.linalg.norm(bt, axis=1, keepdims=True)
+                                bt = bt / np.maximum(mag, 1e-6)
+                                nn = (tw * bt[:, 0:1] - bw * bt[:, 1:2] + nn * bt[:, 2:3])
+                                nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-6)
                     lam = np.clip(nn @ light, 0, 1) * .62 + np.clip(nn @ fill, 0, 1) * .18
                     shade = (.78 + lam * 1.05)[:, None]
                 else:

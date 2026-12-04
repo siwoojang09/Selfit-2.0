@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks3';
-import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks3';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks3';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks4';
+import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks4';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks4';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks3';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks4';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -68,6 +68,10 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   // panel solver, the same contact, the same cuff ring. Only the fabric and the
   // photograph on it change.
   const usePanel=fabricName==='denim'||fabricName==='slacks';
+  // Tailored cloth: cut from the tape, but the section is spent in width rather
+  // than in a balloon of depth, it falls straight from the hip, and the front
+  // tucks are folds of the mesh itself.
+  const slacks=fabricName==='slacks';
   const fit=pantsFit(opts.pants.measurements,opts.model,opts.person);
   const w=fit.w, S=w.base, sy=w.sy;
   const {waistY,cutLength,forkDrop,hipDrop}=fit;
@@ -205,10 +209,17 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   const legTaper=stops([[0,0],[.17,.03],[.36,.11],[.54,.22],[.70,.41],[.85,.70],[1,1]]);
   // How round the leg is where it is cut: a wide jean's opening collapses
   // towards a flatter oval over the shoe, so the same tape reads wider from the
-  // front than a circular section of that circumference would.
-  const legShape=stops([[0,1],[.45,1.0],[.72,1.03],[1,1.06]]);
+  // front than a circular section of that circumference would. A heavy suiting
+  // trouser goes further: the same tape is spent as a wide, shallow section, so
+  // the leg keeps its width all the way to the hem instead of pinching above
+  // the ankle the way a trouser cut on a circle would.
+  const legShape=slacks
+    ? stops([[0,1.0],[.45,1.03],[.72,1.12],[1,1.24]])
+    : stops([[0,1],[.45,1.0],[.72,1.03],[1,1.06]]);
   const legPerimeter=t=>mix(fit.thighCirc,fit.hemCirc,legTaper(t));
-  const legBow=stops([[0,0],[.25,.008],[.5,.011],[.75,.010],[1,.009]]);
+  const legBow=slacks
+    ? stops([[0,0],[.25,.006],[.5,.008],[.75,.007],[1,.006]])
+    : stops([[0,0],[.25,.008],[.5,.011],[.75,.010],[1,.009]]);
 
   // Excess length has nowhere to go but sideways above the shoe.
   const buckle=.11+Math.min(.18,Math.max(0,stack)*4);
@@ -234,9 +245,29 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     const t=clamp((d-forkDrop)/legLength,0,1);
     const per=legPerimeter(t);
     const rx=per/tau*legShape(t);
-    const rz=secondAxis(per,rx);
+    let rz=secondAxis(per,rx);
+    // A wide leg is wide and shallow, not round: the depth keeps four fifths of
+    // the width it would need to close that tape as an ellipse, and the cloth
+    // that is left over hangs in the folds baked below. Without this the hem
+    // closes to a narrow tube and the whole trouser reads as a jar.
+    if(slacks)rz=clamp(rz,rx*.55,rx*.86);
     return {t,per,rx,rz,cx:legX+legBow(t),cz:legZ};
   }
+  // The seat of a suiting trouser is flat in front and hangs at the back. The
+  // same cloth is spent wider and shallower than a circle of that tape, so the
+  // hip cannot bulge towards the camera and away from it at once.
+  const seatDepth=slacks?d=>mix(1,.84,smooth(-.02,hipDrop*.9,d)):()=>1;  
+  // ---- front tucks ---------------------------------------------------------
+  // Two pleats, one on each side of the fly, sewn into the band and opening as
+  // they fall. The fold is a real ridge in the mesh: a soft surface that stands
+  // off the panel towards the fly, a sharp crease where it turns back onto the
+  // leg, and nothing below the hip. The photograph's own shading is no longer
+  // baked into the cloth, so this is what makes the pleat read.
+  const tuckAmp=d=>.0092*smooth(.002,.052,d)*(1-smooth(.150,.330,d));
+  const tuckHalf=d=>.200-.090*smooth(.045,.320,d);
+  const tuckAxis=d=>.230+.560*smooth(.012,.330,d);
+  // Where the pleat's own crease sits, in the same angle the shell is cut on.
+  const tuckCrease=d=>tuckAxis(d)+.30*tuckHalf(d);
   function section(d,a){
     const f=smooth(forkDrop-.10,forkDrop+.035,d);
     const y=clamp(waistY-d/sy,hipLevel,waistY);
@@ -247,20 +278,22 @@ export function makeMeasuredPants(T,group,body,mat,opts){
     // the sides of the seat; the front and the centre back stay smooth under
     // the fly and the patch pockets.
     const side=Math.pow(Math.abs(Math.sin(a)),.7);
+    // A tailored seat is pressed smooth and hangs from the band; the soft side
+    // pleats a washed jean carries there would read as dimples on it.
     const folds=side*(1-f)*(.0125*smooth(.02,hipDrop*.85,d))
-      *(Math.sin(4.3*a+1.35)*.62+Math.sin(7.9*a+2.9)*.38);
+      *(Math.sin(4.3*a+1.35)*.62+Math.sin(7.9*a+2.9)*.38)*(slacks?.30:1);
     const bodyR=(w.radialAt(y-.009,a)+2*w.radialAt(y,a)+w.radialAt(y+.009,a))*.25;
     // Below the hip the tape's surplus leaves the seat as hanging pleats, which
     // is what keeps the crotch from reading as one smooth apron.
     const skirt=(1-f)*smooth(.12,.30,d)*(.0085+ .006*smooth(.30,.40,d))
-      *(Math.sin(6.1*a+2.2)*.60+Math.sin(9.4*a-1.3)*.40);
+      *(Math.sin(6.1*a+2.2)*.60+Math.sin(9.4*a-1.3)*.40)*(slacks?.55:1);
     // A photographed waistband has no modelled band to hide behind: the cloth
     // itself has to clear the wearer's stomach, or the body shows through the
     // top edge in patches. A few extra millimetres at the waist, tapering out
     // below it, keeps the fabric in front of the skin.
     const seatR=bodyR+easeAt(d)*easeWeight(a)+folds+skirt+(photo?.0045*smooth(.06,0,d):0)
       +bandClear(a)*bandFall(d);
-    const sx=seatR*Math.sin(a), sz=seatCz+seatR*Math.cos(a);
+    const sx=seatR*Math.sin(a), sz=seatCz+seatR*Math.cos(a)*seatDepth(d);
     const g=legGeom(d);
     const lx=g.cx+g.rx*Math.sin(a), lz=g.cz+g.rz*Math.cos(a);
     let x=mix(sx,lx,f), z=mix(sz,lz,f);
@@ -412,7 +445,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       }
       parts.push({pos,uv,idx,ref,layer});
     }
-    function rivet(d,a,r,lift){
+    function rivet(d,a,r,lift,layer='metal'){
       const p=section(d,a);
       const pos=[],uv=[],idx=[],ref=[];
       const steps=12;
@@ -432,7 +465,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
         if(flip)idx.push(k0,k0+1,n,k0+1,n+1,n);
         else idx.push(k0,n,k0+1,k0+1,n,n+1);
       }
-      parts.push({pos,uv,idx,ref,layer:'metal'});
+      parts.push({pos,uv,idx,ref,layer});
     }
 
     // ---- shell: waistband top to hem, one closed section per row
@@ -606,6 +639,54 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       parts.push(Object.assign(emit(3,columns,(v,u)=>usePanel
         ?[cutLength-v*.018,tau*u,mix(cuffLift(cutLength),-.0065,smooth(0,.5,v))]
         :[cutLength-.005-v*.013,tau*u,-.0022-.0018*v],-1,true),{layer:'lining'}));
+      // The cloth carries no tucks and no pockets of its own now, so the two
+      // things a pair of slacks is recognised by are built here. At the front
+      // both legs lay exactly the same closed section, so one of them carries
+      // the pleats; at the back each leg's half is the outer one on its own
+      // side, so both carry a pocket and the pair comes out symmetric.
+      if(slacks){
+        // ---- front tuck: a fold of the mesh, not a painted shadow
+        const stations=[0,.10,.20,.30,.42,.54,.64,.72,.80,.88,.94,1];
+        const rowsT=36, st=stations.length;
+        const pos=[],uvT=[],idxT=[],ref=[];
+        for(let i=0;i<=rowsT;i++){
+          const d=.004+(i/rowsT)*.330;
+          const a0=tuckAxis(d),hw=tuckHalf(d),amp=tuckAmp(d);
+          for(let j=0;j<st;j++){
+            const t=stations[j];
+            const a=a0+(t-.5)*2*hw;
+            // The pleat rolls: up off the panel on the fly side, over a soft
+            // crest, and back down through the fold edge into the cloth. A flat
+            // shelf would shade like a painted band -- only a surface that
+            // curves has a light side and a dark side for the renderer to find.
+            const rise=smooth(.02,.26,t);
+            const fall=1-smooth(.66,.94,t);
+            const lift=.0005+amp*rise*fall;
+            const p=section(d,a);
+            pos.push(side*(p.x+p.nx*lift),p.y,p.z+p.nz*lift);
+            ref.push(side*p.nx,0,p.nz);
+            uvT.push(a/tau,1-d/cutLength);
+          }
+        }
+        for(let i=0;i<rowsT;i++)for(let j=0;j<st-1;j++){
+          const k=i*st+j,n=k+st;
+          if(flip)idxT.push(k,k+1,n,k+1,n+1,n);
+          else idxT.push(k,n,k+1,k+1,n,n+1);
+        }
+        parts.push({pos,uv:uvT,idx:idxT,ref,layer:'shell'});
+      }
+      if(slacks){
+        // ---- back welt pockets: two lips and a self-covered button
+        const aOut=1.98,aIn=2.80;
+        for(const [d0,lift] of [[.112,.0013],[.129,.0010]]){
+          // A welt is a fold of the same cloth turned under, not a bar laid on
+          // it: the lip is round, and it meets the panel with no step to read
+          // as a silhouette edge.
+          ribbon(t=>[d0+.013*t,mix(aOut,aIn,t)],44,
+            {width:.0033,lift:.00035,bulge:lift,layer:'patch'});
+        }
+        rivet(.120,2.045,.0038,.0010,'patch');
+      }
     }
 
     // ---- meshes
