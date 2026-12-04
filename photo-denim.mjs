@@ -69,6 +69,7 @@ export function loadGarmentAsset(id) {
           resolve({
             id,
             parts: meshes.map(object => ({
+              name: object.name,
               geometry: object.geometry,
               material: object.material,
               count: object.geometry.attributes.position.count

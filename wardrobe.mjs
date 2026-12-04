@@ -3,7 +3,7 @@ import {shoeContacts} from './shoe-contact.mjs?v=2026-12-01gender1';
 // All garment dimensions and solver distances are in metres.
 import { makeSkirt } from './cloth.mjs?v=2026-12-01gender1';
 import { makeMeasuredPants } from './measured-pants.mjs?v=2026-12-01gender1';
-import { makeAssetPants } from './asset-pants.mjs?v=2026-12-01gender1';
+import { makeAssetPants } from './asset-pants.mjs?v=2026-12-04slacks';
 import { getAvatarFit, bodyWidth } from './fit-body-sections.mjs?v=2026-12-01gender1';
 
 const TAU = 2 * Math.PI;

@@ -11,10 +11,11 @@
 // own proportions. There is no cloth solver and no secondary motion, because the shell
 // has no rest pattern to fold from.
 import { pantsFit } from './pants-fit.mjs?v=2026-12-01gender1';
-import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-11-29wide';
+import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-12-04slacks';
+import { shoeContacts } from './shoe-contact.mjs?v=2026-12-01gender1';
 
 // The ids whose garment is a finished mesh rather than a photograph on a pattern.
-const OWN_MESH = new Set(['wide-trousers']);
+const OWN_MESH = new Set(['wide-trousers', 'wide-trousers-medium-gray-refined']);
 
 export function hasOwnMeshPants(pants) {
   return Boolean(pants && OWN_MESH.has(String(pants.id)));
@@ -48,7 +49,7 @@ function ringPerimeter(points) {
 
 // What the fit reads off the file itself: how tall it is, how big its waist opening is,
 // where that opening sits in Z, and its surface sampled by height and angle.
-function measureShell(geometry) {
+function measureShell(geometry, textured) {
   const position = geometry.attributes.position;
   const count = position.count;
   let minY = Infinity, maxY = -Infinity;
@@ -68,7 +69,15 @@ function measureShell(geometry) {
   cz = ring.length ? cz / ring.length : 0;
   const samples = [];
   for (let i = 0; i < count; i += 3) samples.push([position.getX(i), position.getZ(i), position.getY(i)]);
-  return { minY, maxY, cz, span, samples, waistPerimeter: ringPerimeter(ring) };
+  // Multiple closely spaced rows of a dense waistband would trace the same
+  // opening several times. Read one outer point per angular interval.
+  const rim = textured
+    ? Array.from(radiusByAngle(ring, cz), ([bin, r]) => {
+        const angle = bin * Math.PI / 36;
+        return [r * Math.sin(angle), cz + r * Math.cos(angle)];
+      })
+    : ring;
+  return { minY, maxY, cz, span, samples, waistPerimeter: ringPerimeter(rim) };
 }
 
 // The widest radius the shell reaches at an angle within one height band.
@@ -125,7 +134,8 @@ export function makeAssetPants(T, group, body, asset, opts) {
   const piece = asset && asset.parts && asset.parts[0];
   if (!piece) return null;
   const fit = pantsFit(opts.pants.measurements, opts.model || body.model, opts.person);
-  const source = measureShell(piece.geometry);
+  const textured = asset.parts.length > 1 || Boolean(piece.material.map);
+  const source = measureShell(piece.geometry, textured);
   const sourceHeight = source.maxY - source.minY;
   if (!(sourceHeight > 0.2) || !(source.waistPerimeter > 0.2)) return null;
 
@@ -137,8 +147,8 @@ export function makeAssetPants(T, group, body, asset, opts) {
   const sy = fit.sy || 1;
   // The band's folded top edge stands above the band itself, so it is placed at the
   // fitted waist and the length is stretched to keep the hem where the tape puts it.
-  const rimDrop = Math.min(0.032, sourceHeight * 0.031);
-  const hemTarget = Math.max(bandY - fit.cutLength / sy, 0.012 / sy);
+  const rimDrop = textured ? 0 : Math.min(0.032, sourceHeight * 0.031);
+  const hemTarget = Math.max(bandY - fit.cutLength / sy, (textured ? 0.032 : 0.012) / sy);
   const targetHeight = Math.max(0.35, bandY - hemTarget);
   const height = targetHeight / Math.max(0.2, sourceHeight - rimDrop);
   // Width: the tape's circumference is the anchor; when the wearer asks for more, the
@@ -152,59 +162,66 @@ export function makeAssetPants(T, group, body, asset, opts) {
   const hipZ = fit.w.base.bodyAt(bandY).cz;
   const hipY = hipA && hipB ? (hipA.y + hipB.y) * 0.5 : bandY - 0.12;
 
-  const geometry = piece.geometry.clone();
-  const position = geometry.attributes.position;
-  const count = position.count;
-  for (let i = 0; i < count; i++) {
-    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-    position.setXYZ(i, x * width, bandY - (source.maxY - y - rimDrop) * height, (z - source.cz) * width + hipZ);
-  }
-  // Drape the band and the seat over the wearer: a waistband that dips in across the
-  // belly would otherwise let the body show through its top edge. Every vertex that
-  // would sit inside the body is lifted onto it; below the seat the cloth keeps its own
-  // shape and nothing is ever pulled inward.
-  const w = fit.w;
-  const clearance = 0.010;
-  const drapeBottom = Math.max(bandY - 0.22, hemTarget + 0.15);
-  for (let i = 0; i < count; i++) {
-    const y = position.getY(i);
-    if (y < drapeBottom) continue;
-    const section = w.base.bodyAt(y);
-    const dx = position.getX(i), dz = position.getZ(i) - section.cz;
-    const r = Math.hypot(dx, dz);
-    if (r < 1e-4) continue;
-    const bodyR = w.radialAt(y, Math.atan2(dx, dz)) * (w.widthAt ? w.widthAt(y) : 1);
-    // A surface folded deep inside the section radius is the crotch bridge or the
-    // inside of a pleat, not the outside of the cloth: lifting those would push a
-    // bulge out between the legs instead of holding the band off the body.
-    if (r < bodyR * 0.62) continue;
-    const need = bodyR + clearance;
-    if (r < need) {
-      const grow = need / r;
-      position.setXYZ(i, dx * grow, y, section.cz + dz * grow);
-    }
-  }
-  position.needsUpdate = true;
-  geometry.computeVertexNormals();
-  geometry.computeBoundingSphere();
-
-  const rest = position.array.slice();
-  const normal = geometry.attributes.normal;
-  const restNormal = normal ? normal.array.slice() : null;
-
-  // Bind every vertex to the pelvis, the thigh and the shin it hangs on. Above the hip
-  // joint the cloth rides the pelvis; from there down it belongs to one leg, handed over
-  // to the shin through the knee.
   const kneeY = legs[1] && legs[3] ? (legs[1].b.y + legs[3].b.y) * 0.5 : hipY - 0.44;
-  const pelvisWeight = new Float32Array(count);
-  const shinWeight = new Float32Array(count);
-  const side = new Uint8Array(count);
-  for (let i = 0; i < count; i++) {
-    const y = rest[i * 3 + 1];
-    pelvisWeight[i] = smoothstep(hipY - 0.11, hipY + 0.03, y);
-    shinWeight[i] = 1 - smoothstep(kneeY - 0.30, kneeY + 0.02, y);
-    side[i] = rest[i * 3] < 0 ? 0 : 1;
+  const wearer = fit.w;
+  const drapeBottom = Math.max(bandY - 0.22, hemTarget + 0.15);
+  function fitPart(part) {
+    const geometry = part.geometry.clone();
+    geometry.scale(width, height, width);
+    geometry.translate(0, bandY - (source.maxY - rimDrop) * height, hipZ - source.cz * width);
+    const position = geometry.attributes.position;
+    const count = position.count;
+
+    // The waist shell, pockets and loops follow the same ease adjustment.
+    for (let i = 0; i < count; i++) {
+      const y = position.getY(i);
+      if (y < drapeBottom) continue;
+      const section = wearer.base.bodyAt(y);
+      const dx = position.getX(i), dz = position.getZ(i) - section.cz;
+      const radius = Math.hypot(dx, dz);
+      if (radius < 1e-4) continue;
+      const bodyRadius = wearer.radialAt(y, Math.atan2(dx, dz)) * wearer.widthAt(y);
+      // Leave the returns inside a fold and the crotch bridge in place.
+      if (radius < bodyRadius * 0.62) continue;
+      const needed = bodyRadius + 0.010;
+      if (radius < needed) {
+        const scale = needed / radius;
+        position.setXYZ(i, dx * scale, y, section.cz + dz * scale);
+      }
+    }
+    position.needsUpdate = true;
+    // Retain the authored normals across the UV seams of the textured shell.
+    if (!textured) geometry.computeVertexNormals();
+
+    const rest = position.array.slice();
+    const normal = geometry.attributes.normal;
+    const tangent = geometry.attributes.tangent;
+    const pelvisWeight = new Float32Array(count);
+    const shinWeight = new Float32Array(count);
+    const side = new Uint8Array(count);
+    for (let i = 0; i < count; i++) {
+      const y = rest[i * 3 + 1];
+      pelvisWeight[i] = smoothstep(hipY - 0.11, hipY + 0.03, y);
+      shinWeight[i] = 1 - smoothstep(kneeY - 0.30, kneeY + 0.02, y);
+      side[i] = rest[i * 3] < 0 ? 0 : 1;
+    }
+
+    const customMaterial = !textured;
+    const material = customMaterial ? shellMaterial(T, part.material) : part.material;
+    const mesh = new T.Mesh(geometry, material);
+    mesh.name = part.name || 'Owner mesh trousers';
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.userData.garmentPart = 'lower';
+    mesh.userData.fit = { width, height, rimDrop, bandY, waistPerim: source.waistPerimeter };
+    group.add(mesh);
+    return {
+      mesh, rest, position, count, pelvisWeight, shinWeight, side, customMaterial,
+      normal, restNormal: normal?.array.slice(), tangent, restTangent: tangent?.array.slice()
+    };
   }
+  const parts = asset.parts.map(fitPart);
+  const shoes = textured ? shoeContacts(T, body, group) : [];
 
   const restAnchors = legs.map(leg => ({ a: leg.a.clone(), b: leg.b.clone() }));
   const restAxis = hipA && hipB ? Math.atan2(hipB.z - hipA.z, hipB.x - hipA.x) : 0;
@@ -214,14 +231,6 @@ export function makeAssetPants(T, group, body, asset, opts) {
   const restHip = hipA && hipB
     ? { x: (hipA.x + hipB.x) * 0.5, y: (hipA.y + hipB.y) * 0.5, z: (hipA.z + hipB.z) * 0.5 }
     : { x: 0, y: hipY, z: hipZ };
-
-  const mesh = new T.Mesh(geometry, shellMaterial(T, piece.material));
-  mesh.name = 'Owner mesh trousers';
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-  mesh.userData.garmentPart = 'lower';
-  mesh.userData.fit = { width, height, rimDrop, bandY, waistPerim: source.waistPerimeter };
-  group.add(mesh);
 
   const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   // A rotation carrying one bone direction onto its current direction.
@@ -284,12 +293,22 @@ export function makeAssetPants(T, group, body, asset, opts) {
     }
   }
 
-  const live = new Float32Array(rest.length);
-  const liveNormal = restNormal ? new Float32Array(restNormal.length) : null;
   let hemLow = 0, hemSpeed = 0, previousHem = 0;
 
-  function pose(phase, opt, dt) {
-    readBones();
+  function rotateBasis(rest, target, index, a, b, c, wp, wt, ws) {
+    const x = rest[index], y = rest[index + 1], z = rest[index + 2];
+    const vx = wp * (a[0] * x + a[1] * y + a[2] * z) + wt * (b[0] * x + b[1] * y + b[2] * z) + ws * (c[0] * x + c[1] * y + c[2] * z);
+    const vy = wp * (a[3] * x + a[4] * y + a[5] * z) + wt * (b[3] * x + b[4] * y + b[5] * z) + ws * (c[3] * x + c[4] * y + c[5] * z);
+    const vz = wp * (a[6] * x + a[7] * y + a[8] * z) + wt * (b[6] * x + b[7] * y + b[8] * z) + ws * (c[6] * x + c[7] * y + c[8] * z);
+    const length = Math.hypot(vx, vy, vz) || 1;
+    target[index] = vx / length;
+    target[index + 1] = vy / length;
+    target[index + 2] = vz / length;
+  }
+
+  function posePart(part) {
+    const { position, count, rest, normal, restNormal, tangent, restTangent, pelvisWeight, shinWeight, side } = part;
+    const live = position.array;
     const Pm = pelvisTurn, Pr = pelvisRest, Pn = pelvisNow;
     for (let i = 0; i < count; i++) {
       const q = i * 3;
@@ -327,23 +346,30 @@ export function makeAssetPants(T, group, body, asset, opts) {
       if (fy < 0.012) fy = 0.012 - (0.012 - fy) * 0.2;
       live[q + 1] = fy;
       live[q + 2] = pz * wp + tz * wt + sz * ws;
+      if (y < hemTarget + 0.18) {
+        for (const shoe of shoes) shoe.projectParticle(live, q);
+      }
 
-      if (liveNormal) {
-        const n0 = restNormal[q], n1 = restNormal[q + 1], n2 = restNormal[q + 2];
-        const A = Pm, B = lr && upper ? Tm : Pm, C = lr && lower ? Sm : B;
-        let mx = wp * (A[0] * n0 + A[1] * n1 + A[2] * n2) + wt * (B[0] * n0 + B[1] * n1 + B[2] * n2) + ws * (C[0] * n0 + C[1] * n1 + C[2] * n2);
-        let my = wp * (A[3] * n0 + A[4] * n1 + A[5] * n2) + wt * (B[3] * n0 + B[4] * n1 + B[5] * n2) + ws * (C[3] * n0 + C[4] * n1 + C[5] * n2);
-        let mz = wp * (A[6] * n0 + A[7] * n1 + A[8] * n2) + wt * (B[6] * n0 + B[7] * n1 + B[8] * n2) + ws * (C[6] * n0 + C[7] * n1 + C[8] * n2);
-        const l = Math.hypot(mx, my, mz) || 1;
-        liveNormal[q] = mx / l; liveNormal[q + 1] = my / l; liveNormal[q + 2] = mz / l;
+      if (restNormal || restTangent) {
+        const thigh = lr && upper ? Tm : Pm;
+        const shin = lr && lower ? Sm : thigh;
+        if (restNormal) rotateBasis(restNormal, normal.array, q, Pm, thigh, shin, wp, wt, ws);
+        if (restTangent) rotateBasis(restTangent, tangent.array, i * 4, Pm, thigh, shin, wp, wt, ws);
       }
     }
-    position.array.set(live);
     position.needsUpdate = true;
-    if (liveNormal && normal) { normal.array.set(liveNormal); normal.needsUpdate = true; }
-    geometry.computeBoundingSphere();
+    if (normal) normal.needsUpdate = true;
+    if (tangent) tangent.needsUpdate = true;
+  }
+
+  function pose(phase, opt, dt, display = true) {
+    if (!display) return;
+    readBones();
+    for (const shoe of shoes) shoe.update();
+    for (const part of parts) posePart(part);
     let low = Infinity;
-    for (let i = 1; i < live.length; i += 3) if (live[i] < low) low = live[i];
+    const shell = parts[0].position.array;
+    for (let i = 1; i < shell.length; i += 3) if (shell[i] < low) low = shell[i];
     const hem = Number.isFinite(low) ? low : 0;
     if (dt > 0) hemSpeed = (hem - previousHem) / dt;
     previousHem = hem;
@@ -351,17 +377,19 @@ export function makeAssetPants(T, group, body, asset, opts) {
   }
 
   function dispose() {
-    mesh.removeFromParent();
-    geometry.dispose();
-    mesh.material.dispose();
+    for (const { mesh, customMaterial } of parts) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      if (customMaterial) mesh.material.dispose();
+    }
   }
 
   return {
     pose,
     reset() { previousHem = 0; hemSpeed = 0; },
     dispose,
-    vertices: count,
-    parts: [{ mesh, rest }],
+    vertices: parts.reduce((sum, part) => sum + part.count, 0),
+    parts,
     landmarks: { waistY: bandY, hemY: hemTarget, length: fit.cutLength, width, height },
     get secondary() { return { hem: hemLow, hemSpeed, kneeDisplacement: 0, peak: 0, crease: 0, knee: 0, profile: 'owner-mesh' }; },
     get probe() { return null; }

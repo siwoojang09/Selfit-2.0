@@ -6,7 +6,7 @@ import {pantsFit} from './pants-fit.mjs?v=2026-12-01gender1';
 import {getReference,listReferences} from './reference-store.mjs?v=2026-12-01gender1';
 import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-12-01gender1';
 import {resolveGender,genderName} from './gender-pref.mjs?v=2026-12-01gender1';
-import {adidas,builtins,measurementFields,pantsMeasurementFields,garmentTypes,listSamples,saveSample,removeSample,readProductPhoto} from './catalog-data.mjs?v=2026-11-29wide';
+import {adidas,builtins,measurementFields,pantsMeasurementFields,garmentTypes,listSamples,saveSample,removeSample,readProductPhoto} from './catalog-data.mjs?v=2026-12-04slacks';
 setSiteNav('fitting',{page:'fitting'});
 const $=id=>document.getElementById(id);
 const garmentUrls=new WeakMap();
@@ -192,6 +192,7 @@ function product(){
   $('colourName').textContent=selected?.colourName||selected?.color||'';
   $('colourName').parentElement.hidden=!hasSelection;
   if(hasSelection){
+    $('measurementBasis').textContent=selected.estimatedMeasurements?'3D 샘플 추정 치수':'실측 단면 기준';
     $('sizes').innerHTML=selected.sizes.map(m=>'<button type="button" data-size="'+esc(m.label)+'" aria-pressed="'+(m.label===size)+'">'+esc(m.label)+'</button>').join('');
     const row=measures();
     $('quickMeasures').innerHTML=fieldsFor(selected.type).filter(([key])=>row[key]!=null).map(([key,label])=>'<span>'+label+' <strong>'+row[key]+' cm</strong></span>').join('');

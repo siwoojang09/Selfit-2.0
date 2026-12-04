@@ -94,7 +94,15 @@ export const wideTrousers={
     ['L',104,54.5,57,36.5,52,38],['XL',106,58,60,38.5,55,40.5]
   ].map(([label,length,waist,hip,thigh,rise,hem])=>({label,length,waist,hip,thigh,rise,hem}))
 };
-export const builtins=[adidas,glossyPuffer,moodJacket,nikeTee,underoffHoodie,poloCable,trillionOxford,chino,denim,wideTrousers];
+// These dimensions describe the fitted 3D sample, in centimetres.
+export const mediumGraySlacks={
+  id:'wide-trousers-medium-gray-refined',code:'5746364',brand:'MUSINSA STANDARD',
+  name:'엑스트라 와이드 투턱 히든 밴딩 슬랙스',colourName:'미디엄 그레이',
+  type:'pants',category:'bottom',color:'#38373a',photo:'catalog/wide-trousers-medium-gray.webp',
+  material:'cotton',source:'3D 샘플 기준 추정 치수',estimatedMeasurements:true,
+  sizes:[{label:'샘플',length:102.5,waist:42.5,hip:54.5,thigh:35,rise:37,hem:34}]
+};
+export const builtins=[adidas,glossyPuffer,moodJacket,nikeTee,underoffHoodie,poloCable,trillionOxford,chino,denim,wideTrousers,mediumGraySlacks];
 let connection;
 function openStore(){
   if(connection)return connection;
