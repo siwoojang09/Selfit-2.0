@@ -1,10 +1,10 @@
 // Both renderers consume the same deformed vertices. Keep bind-pose data immutable
 // because several cached outfits can share the same anatomical source mesh.
 import * as THREE from './vendor/three.module.js';
-import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-12-04slacks';
-import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks';
-import {applyAvatarSkin,attachAvatarHair} from './avatar-appearance.mjs?v=2026-12-04slacks';
-import {getAvatarFit} from './fit-body-sections.mjs?v=2026-12-04slacks';
+import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-12-04slacks2';
+import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks2';
+import {applyAvatarSkin,attachAvatarHair} from './avatar-appearance.mjs?v=2026-12-04slacks2';
+import {getAvatarFit} from './fit-body-sections.mjs?v=2026-12-04slacks2';
 
 export function attachAnatomicalBody(source, root, parts, model='female') {
   // Everything below is authored on the 178 cm frame; the body it classifies is

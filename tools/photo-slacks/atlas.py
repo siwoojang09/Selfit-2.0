@@ -120,19 +120,21 @@ def build_atlas(side):
     # read as a hard horizontal step across the thighs. A vertical blur over
     # that band alone takes the step out and leaves the tucks above and the
     # legs below exactly as photographed.
-    lo, hi = int(.215 * HEIGHT), int(.425 * HEIGHT)
+    lo, hi = int(.205 * HEIGHT), int(.445 * HEIGHT)
     top_row = out[lo - 1].copy()
     low_row = out[hi].copy()
     t = np.linspace(0, 1, hi - lo + 2)[1:-1][:, None, None]
     morph = top_row[None] * (1 - t) + low_row[None] * t
     out[lo:hi] = morph
-    # Ease the two edges of the morph into the photograph over a few rows, so the
-    # hand-off itself is not the next visible line.
-    for edge, side in ((lo, -1), (hi, 1)):
-        for j in range(10):
-            y = edge + side * j
-            wgt = smoothstep(1 - j / 10.0)
-            out[y] = out[y] * (1 - wgt) + out[edge - side].copy() * wgt
+    # The centre front is the wrap of the unwrap, so the photo's own pressed
+    # crease falls on the atlas edge and doubles into a white line down the
+    # middle of the finished trouser. Blurring across that edge keeps the press
+    # but takes the blown-out line away.
+    roll = np.roll(out, SIZE // 2, axis=1)
+    soft = cv2.GaussianBlur(roll, (15, 1), 6)
+    mid = SIZE // 2
+    roll[:, mid - 9:mid + 9] = soft[:, mid - 9:mid + 9]
+    out = np.roll(roll, -SIZE // 2, axis=1)
     # feather the two side seams between front and back strips
     soft = 26
     r = np.linspace(0, np.pi / 2, soft)[:, None]
@@ -206,7 +208,7 @@ if __name__ == '__main__':
         col = build_atlas(side)
         col = repair_back(col)
         tag = 'right' if side < 0 else 'left'
-        Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).save(OUT / f'atlas-{tag}.png')
+        Image.fromarray(np.clip(col * 1.08, 0, 255).astype(np.uint8)).save(OUT / f'atlas-{tag}.png')
         nrm = normal_from(col)
         Image.fromarray(((nrm * .5 + .5) * 255).astype(np.uint8)).save(OUT / f'normal-{tag}.png')
         rough = roughness_from(col)

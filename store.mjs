@@ -1,6 +1,6 @@
-import {shopProducts,byId,editorialLooks,matchesShopQuery} from './shop-data.mjs?v=2026-12-04slacks';
-import {setSiteNav} from './site-nav.mjs?v=2026-12-04slacks';
-import {readCart,writeCart,addCartItem} from './shop-cart.mjs?v=2026-12-04slacks';
+import {shopProducts,byId,editorialLooks,matchesShopQuery} from './shop-data.mjs?v=2026-12-04slacks2';
+import {setSiteNav} from './site-nav.mjs?v=2026-12-04slacks2';
+import {readCart,writeCart,addCartItem} from './shop-cart.mjs?v=2026-12-04slacks2';
 
 const $=id=>document.getElementById(id);
 const paths={
