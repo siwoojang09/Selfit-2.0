@@ -1,4 +1,4 @@
-import {adidas,measurementFields} from './catalog-data.mjs?v=2026-12-04slacks4';
+import {adidas,measurementFields} from './catalog-data.mjs?v=2026-12-04slacks5';
 
 const local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const configured=document.querySelector('meta[name="selfit-garment-api"]')?.content.trim();

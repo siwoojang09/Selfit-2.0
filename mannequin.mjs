@@ -1,9 +1,9 @@
 import {markFootwear} from './clothing-layers.mjs';
 import * as THREE from './vendor/three.module.js';
 
-import {anatomyLibrary} from './body-library.mjs?v=2026-12-04slacks4';
-import {attachAnatomicalBody} from './body-skin.mjs?v=2026-12-04slacks4';
-import {getAvatarFit, bodyWidth} from './fit-body-sections.mjs?v=2026-12-04slacks4';
+import {anatomyLibrary} from './body-library.mjs?v=2026-12-04slacks5';
+import {attachAnatomicalBody} from './body-skin.mjs?v=2026-12-04slacks5';
+import {getAvatarFit, bodyWidth} from './fit-body-sections.mjs?v=2026-12-04slacks5';
 
 // The rig below was authored for a 178 cm figure. The body it dresses is now an
 // ordinary one, so the same rig is carried onto it: every height takes the

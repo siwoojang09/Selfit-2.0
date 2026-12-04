@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks4';
-import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks4';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks4';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks5';
+import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks5';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks5';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks4';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks5';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -646,7 +646,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
       // side, so both carry a pocket and the pair comes out symmetric.
       if(slacks){
         // ---- front tuck: a fold of the mesh, not a painted shadow
-        const stations=[0,.10,.20,.30,.42,.54,.64,.72,.80,.88,.94,1];
+        const stations=[0,.10,.20,.30,.42,.54,.62,.68,.73,.78,.83,.90,1];
         const rowsT=36, st=stations.length;
         const pos=[],uvT=[],idxT=[],ref=[];
         for(let i=0;i<=rowsT;i++){
@@ -660,7 +660,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
             // shelf would shade like a painted band -- only a surface that
             // curves has a light side and a dark side for the renderer to find.
             const rise=smooth(.02,.26,t);
-            const fall=1-smooth(.66,.94,t);
+            const fall=1-smooth(.68,.88,t);
             const lift=.0005+amp*rise*fall;
             const p=section(d,a);
             pos.push(side*(p.x+p.nx*lift),p.y,p.z+p.nz*lift);
