@@ -6,7 +6,7 @@ import {pantsFit} from './pants-fit.mjs?v=2026-12-01gender1';
 import {getReference,listReferences} from './reference-store.mjs?v=2026-12-01gender1';
 import {wearer,hoodieFit} from './hoodie-fit.mjs?v=2026-12-01gender1';
 import {resolveGender,genderName} from './gender-pref.mjs?v=2026-12-01gender1';
-import {adidas,builtins,measurementFields,pantsMeasurementFields,garmentTypes,listSamples,saveSample,removeSample,readProductPhoto} from './catalog-data.mjs?v=2026-12-04slacks';
+import {adidas,builtins,measurementFields,pantsMeasurementFields,garmentTypes,listSamples,saveSample,removeSample,readProductPhoto} from './catalog-data.mjs?v=2026-12-04measured';
 setSiteNav('fitting',{page:'fitting'});
 const $=id=>document.getElementById(id);
 const garmentUrls=new WeakMap();
@@ -192,7 +192,6 @@ function product(){
   $('colourName').textContent=selected?.colourName||selected?.color||'';
   $('colourName').parentElement.hidden=!hasSelection;
   if(hasSelection){
-    $('measurementBasis').textContent=selected.estimatedMeasurements?'3D 샘플 추정 치수':'실측 단면 기준';
     $('sizes').innerHTML=selected.sizes.map(m=>'<button type="button" data-size="'+esc(m.label)+'" aria-pressed="'+(m.label===size)+'">'+esc(m.label)+'</button>').join('');
     const row=measures();
     $('quickMeasures').innerHTML=fieldsFor(selected.type).filter(([key])=>row[key]!=null).map(([key,label])=>'<span>'+label+' <strong>'+row[key]+' cm</strong></span>').join('');
@@ -404,6 +403,9 @@ async function apply(){
     toast('3D 피팅을 열지 못했습니다. 보행 시뮬레이션을 눌러 다시 시도해 주세요.');
   }
 }
+function defaultSize(item){
+  return item.defaultSize || item.sizes.find(row=>row.label==='M')?.label || item.sizes[0].label;
+}
 function choose(item){
   const fromStudy=bodyOnly;
   bodyOnly=false;
@@ -413,7 +415,7 @@ function choose(item){
   if(isPants()||hadPantsSelected)resetCamera(fittingView());
   const worn=isPants()?pants:upper;
   const previous=worn?.id===item.id?worn.measurements.label:null;
-  size=item.sizes.find(s=>s.label===previous)?.label ?? item.sizes.find(s=>s.label==='M')?.label ?? item.sizes[0].label;
+  size=item.sizes.find(s=>s.label===previous)?.label ?? defaultSize(item);
   setWornItem();
   product();renderShelf();apply();
 }
@@ -636,7 +638,7 @@ async function initialiseSelection(){
   }
   if(requested){
     selected=requested;
-    size=selected.sizes.find(row=>row.label===fittingQuery.get('size'))?.label || selected.sizes.find(row=>row.label==='M')?.label || selected.sizes[0].label;
+    size=selected.sizes.find(row=>row.label===fittingQuery.get('size'))?.label || defaultSize(selected);
     bodyOnly=false;cameraView=fittingView();
     setWornItem();
   }

@@ -2,20 +2,18 @@
 //
 // The photographed pairs in photo-denim.mjs are cut by this studio's pattern and only
 // borrow a surface from the file. This pair is the other way round: the owner built
-// the cloth itself, so the file IS the garment. Nothing here cuts or re-sections it —
-// it is scaled onto the wearer from the size tape, draped over their own sections,
-// and every frame it is carried by the leg it hangs on.
-//
-// What that costs: only the tape's waist and length are honoured. A size that differs
-// in width changes the whole tube, not one panel, so the silhouette keeps the file's
-// own proportions. There is no cloth solver and no secondary motion, because the shell
-// has no rest pattern to fold from.
+// the cloth itself, so the file supplies the shell and its sewn details. The
+// measured slacks are graded at each tape station before fitting, and the
+// original custom trousers retain their waist-and-length fit. The leg rig
+// carries both during walking.
 import { pantsFit } from './pants-fit.mjs?v=2026-12-01gender1';
-import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-12-04slacks';
+import { loadGarmentAsset, peekGarment } from './photo-denim.mjs?v=2026-12-04measured';
+import { gradeSlacks } from './slacks-grade.mjs';
 import { shoeContacts } from './shoe-contact.mjs?v=2026-12-01gender1';
 
 // The ids whose garment is a finished mesh rather than a photograph on a pattern.
-const OWN_MESH = new Set(['wide-trousers', 'wide-trousers-medium-gray-refined']);
+const measuredSlacks = 'wide-trousers-medium-gray-refined';
+const OWN_MESH = new Set(['wide-trousers', measuredSlacks]);
 
 export function hasOwnMeshPants(pants) {
   return Boolean(pants && OWN_MESH.has(String(pants.id)));
@@ -155,7 +153,8 @@ export function makeAssetPants(T, group, body, asset, opts) {
   // shell grows until they are inside it. Depth follows the width so the file keeps its
   // own proportion.
   const tapeWidth = clamp(fit.waistCirc / source.waistPerimeter, 0.7, 1.3);
-  const width = clamp(Math.max(tapeWidth, coverSection(fit, source, bandY, height, rimDrop)), 0.7, 1.5);
+  const grade = asset.id === measuredSlacks ? gradeSlacks(opts.pants.measurements, fit, hemTarget) : null;
+  const width = grade ? tapeWidth : clamp(Math.max(tapeWidth, coverSection(fit, source, bandY, height, rimDrop)), 0.7, 1.5);
 
   const legs = body.legs || [];
   const hipA = legs[0] && legs[0].a, hipB = legs[2] && legs[2].a;
@@ -167,8 +166,11 @@ export function makeAssetPants(T, group, body, asset, opts) {
   const drapeBottom = Math.max(bandY - 0.22, hemTarget + 0.15);
   function fitPart(part) {
     const geometry = part.geometry.clone();
-    geometry.scale(width, height, width);
-    geometry.translate(0, bandY - (source.maxY - rimDrop) * height, hipZ - source.cz * width);
+    if (grade) grade(geometry);
+    else {
+      geometry.scale(width, height, width);
+      geometry.translate(0, bandY - (source.maxY - rimDrop) * height, hipZ - source.cz * width);
+    }
     const position = geometry.attributes.position;
     const count = position.count;
 
@@ -180,7 +182,7 @@ export function makeAssetPants(T, group, body, asset, opts) {
       const dx = position.getX(i), dz = position.getZ(i) - section.cz;
       const radius = Math.hypot(dx, dz);
       if (radius < 1e-4) continue;
-      const bodyRadius = wearer.radialAt(y, Math.atan2(dx, dz)) * wearer.widthAt(y);
+      const bodyRadius = wearer.radialAt(y, Math.atan2(dx, dz));
       // Leave the returns inside a fold and the crotch bridge in place.
       if (radius < bodyRadius * 0.62) continue;
       const needed = bodyRadius + 0.010;
