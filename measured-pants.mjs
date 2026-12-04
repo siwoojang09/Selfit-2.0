@@ -12,11 +12,11 @@
 // pockets, rivets and the hem cuff are surfaces offset from that same grid, so
 // they inherit the pose deformation, the solver's secondary motion and the wash
 // UVs of the cloth underneath them.
-import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks6';
-import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks6';
-import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks6';
+import {shoeContacts} from './shoe-contact.mjs?v=2026-12-04slacks7';
+import {pantsFit} from './pants-fit.mjs?v=2026-12-04slacks7';
+import {createRowSolver} from './cloth-dynamics.mjs?v=2026-12-04slacks7';
 
-import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks6';
+import {denimProperties,makePanel,legContact} from './denim-physics.mjs?v=2026-12-04slacks7';
 
 const tau=2*Math.PI, columns=64, rows=96;
 const hipJoint=.93,kneeFromHip=.438;
@@ -296,7 +296,7 @@ export function makeMeasuredPants(T,group,body,mat,opts){
   // off the panel towards the fly, a sharp crease where it turns back onto the
   // leg, and nothing below the hip. The photograph's own shading is no longer
   // baked into the cloth, so this is what makes the pleat read.
-  const tuckAmp=d=>.0092*smooth(.002,.052,d)*(1-smooth(.150,.330,d));
+  const tuckAmp=d=>.0084*smooth(.002,.052,d)*(1-smooth(.150,.330,d));
   // The tuck opens as it falls but keeps to the front panel: it leans a few
   // degrees towards the outseam and then runs straight down into the drape,
   // instead of swinging around the hip and cutting a diagonal across the fly.
@@ -721,9 +721,12 @@ export function makeMeasuredPants(T,group,body,mat,opts){
             // crest, and back down through the fold edge into the cloth. A flat
             // shelf would shade like a painted band -- only a surface that
             // curves has a light side and a dark side for the renderer to find.
-            const rise=smooth(.02,.26,t);
-            const fall=1-smooth(.68,.88,t);
-            const lift=.0005+amp*rise*fall;
+            const rise=smooth(.04,.28,t);
+            const fall=1-smooth(.76,.90,t);
+            // Even at its edges the fold stands a millimetre clear of the panel:
+            // a tuck laid half a millimetre above the cloth fights it in the
+            // depth buffer and comes out as a dotted line.
+            const lift=.0017+amp*rise*fall;
             const p=section(d,a);
             pos.push(side*(p.x+p.nx*lift),p.y,p.z+p.nz*lift);
             ref.push(side*p.nx,0,p.nz);

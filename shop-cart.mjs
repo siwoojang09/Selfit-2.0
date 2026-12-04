@@ -1,4 +1,4 @@
-import {byId} from './shop-data.mjs?v=2026-12-04slacks6';
+import {byId} from './shop-data.mjs?v=2026-12-04slacks7';
 
 const key='selfit.shop.cart';
 const available=(id,size)=>byId.get(id)?.demo&&byId.get(id).sizes.some(row=>row.label===size&&row.stock);

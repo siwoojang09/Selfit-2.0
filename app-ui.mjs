@@ -1,14 +1,14 @@
 // Selfit 2.0 — ten-screen app shell.
 // Splash · style onboarding · home · AI stylist · shop · product ·
 // fit compare · 3D try-on link · closet · my page.
-import {builtins,garmentTypes,measurementFields,pantsMeasurementFields} from './catalog-data.mjs?v=2026-12-04slacks6';
-import {products as sampleProducts,recommend,compareSize} from './fit-matches.mjs?v=2026-12-04slacks6';
-import {listReferences,saveReference} from './reference-store.mjs?v=2026-12-04slacks6';
-import {openRegistration} from './register-fit.mjs?v=2026-12-04slacks6';
-import {setSiteNav} from './site-nav.mjs?v=2026-12-04slacks6';
-import {byId as storeCatalog,matchesShopQuery} from './shop-data.mjs?v=2026-12-04slacks6';
-import {readCart,writeCart,addCartItem} from './shop-cart.mjs?v=2026-12-04slacks6';
-import {GENDERS,AVATARS,genderName} from './gender-pref.mjs?v=2026-12-04slacks6';
+import {builtins,garmentTypes,measurementFields,pantsMeasurementFields} from './catalog-data.mjs?v=2026-12-04slacks7';
+import {products as sampleProducts,recommend,compareSize} from './fit-matches.mjs?v=2026-12-04slacks7';
+import {listReferences,saveReference} from './reference-store.mjs?v=2026-12-04slacks7';
+import {openRegistration} from './register-fit.mjs?v=2026-12-04slacks7';
+import {setSiteNav} from './site-nav.mjs?v=2026-12-04slacks7';
+import {byId as storeCatalog,matchesShopQuery} from './shop-data.mjs?v=2026-12-04slacks7';
+import {readCart,writeCart,addCartItem} from './shop-cart.mjs?v=2026-12-04slacks7';
+import {GENDERS,AVATARS,genderName} from './gender-pref.mjs?v=2026-12-04slacks7';
 
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
